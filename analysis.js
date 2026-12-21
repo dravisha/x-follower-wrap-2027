@@ -2,11 +2,29 @@
 (function () {
   "use strict";
 
+  // Suppress this job title only for founder classification. Preserve the rest
+  // of the bio so a separate founder role still counts and keywords stay literal.
+  function withoutFounderOffice(bio) {
+    return bio.replace(
+      /(?<![\p{L}\p{N}_])(?:co[ -]?)?founders?(?: ?['’‘ʼ\u0301]s?)?[ -]+offices?(?![\p{L}\p{N}_])/giu,
+      " ",
+    );
+  }
+
+  function founderMatch(bio) {
+    return /(?<![\p{L}\p{N}_])(?:co[ -]?)?founders?(?![\p{L}\p{N}_])/iu.test(withoutFounderOffice(bio));
+  }
+
+  function hasFounderTerm(text) {
+    return founderMatch(normalizeBio(text));
+  }
+
   const topics = [
     [
       "Startups & founders",
       "Startups",
-      /\b(?:(?:co[ -]?)?founder\b(?!['’]?s?\s*office)|entrepreneurs?|entrepreneurship|startups?)\b/i,
+      /\b(?:entrepreneurs?|entrepreneurship|startups?)\b/i,
+      founderMatch,
     ],
     [
       "Software & engineering",
@@ -103,8 +121,10 @@
     // Some exporters write 64-bit X IDs as integers. Quote long integer tokens
     // before JSON.parse rounds them, leaving existing strings (including bios) alone.
     if (/\d{16}/.test(text)) {
-      text = text.replace(/"(?:[^"\\]|\\.)*"|\d{16,}/g, (token) =>
-        token.startsWith('"') ? token : '"' + token + '"',
+      // Match a complete JSON number so fractional or exponent digits can
+      // never be mistaken for a standalone integer.
+      text = text.replace(/"(?:[^"\\]|\\.)*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/g, (token) =>
+        /^\d{16,}$/.test(token) ? '"' + token + '"' : token,
       );
     }
     let data;
@@ -233,6 +253,22 @@
     return [...unique.values()];
   }
 
+  // Company names and genuine @handles can both be useful in a bio.
+  // An email domain or a link containing the same text is neither.
+  function bioSignals(text) {
+    const companyText = string(text)
+      .normalize("NFKC")
+      .replace(/(?:https?:\/\/|www\.)\S+/giu, " ")
+      .replace(/[^\s,;|]+/g, (token) =>
+        /(?:\b[\w-]+\.[a-z]{2,}\b|[\p{L}\p{N}_+%-]@)/iu.test(token) ? " " : token,
+      )
+      .replace(/\s+/g, " ")
+      .trim();
+    const pattern = /(?<![\p{L}\p{N}_@])@([a-z0-9_]{1,15})(?![\p{L}\p{N}_@])/giu;
+    const mentions = Array.from(companyText.matchAll(pattern), (match) => match[1]);
+    return { mentions, companyText };
+  }
+
   function normalizeBio(text) {
     return string(text)
       .normalize("NFKC")
@@ -283,8 +319,8 @@
       const bio = normalizeBio(profile.bio);
       bios.push(bio);
       const matched = [];
-      topics.forEach(([, short, pattern], i) => {
-        if (!pattern.test(bio)) return;
+      topics.forEach(([, short, pattern, alternative], i) => {
+        if (!pattern.test(bio) && !alternative?.(bio)) return;
         themes[i].count++;
         for (const previous of matched) {
           const pair = previous + " + " + short;
@@ -309,7 +345,14 @@
     };
   }
 
-  const api = Object.freeze({ analyze, normalizeBio, keywordCounts });
+  const api = Object.freeze({
+    analyze,
+    normalizeBio,
+    keywordCounts,
+    bioSignals,
+    withoutFounderOffice,
+    hasFounderTerm,
+  });
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.WrapData = api;
 })();

@@ -68,3 +68,27 @@ test("basic wrap reports mentions without making employment or fundraising claim
   assert.equal(noBrands.median, 1);
   assert.throws(() => build(analyze(["Name,Bio\nA,\n"])), /No bios/);
 });
+
+test("email addresses and links cannot populate company mentions or @mention statistics", () => {
+  const data = analyze([
+    JSON.stringify([
+      { name: "Email", bio: "Write to art@amazon.invalid or nvidia@netflix.invalid" },
+      { name: "Links", bio: "https://x.com/@openai www.anthropic.invalid/amazon" },
+      { name: "Name", bio: "Engineer at Amazon. Formerly @NVIDIA and @NVIDIA" },
+      { name: "Private", bio: "IBM at Oracle", protected: true },
+    ]),
+  ]);
+  const m = build(data);
+  assert.deepEqual(
+    m.logos.map(({ label, count }) => [label, count]),
+    [
+      ["NVIDIA", 1],
+      ["Amazon", 1],
+    ],
+  );
+  assert.equal(m.writing.find((w) => w.label === "Mentions").count, 1);
+  assert.equal(m.writing.find((w) => w.label === "Links").count, 1);
+  const contacts = build(analyze(["Name,Bio\nA,art@amazon.invalid\nB,https://site.invalid/@NVIDIA"]));
+  assert.deepEqual(contacts.logos, []);
+  assert.equal(contacts.writing.find((w) => w.label === "Mentions").count, 0);
+});

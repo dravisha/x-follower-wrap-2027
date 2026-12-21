@@ -19,6 +19,10 @@ ACTOR = "3bgHezKiaAzJ9fidR"  # arjun_code/x-twitter-followers-followings-scraper
 BASE = "https://api.apify.com/v2"
 FIELDS = "status,source_screen_name,relationship_type,user_id,screen_name,name,description,protected"
 PAGE = 1000
+STORAGE_REMINDER = (
+    'Before starting, enable "Allow this token to access default run storages" on a limited token. '
+    'Checking the balance does not verify dataset permissions. See docs/APIFY.md.'
+)
 
 
 class Error(Exception):
@@ -30,7 +34,7 @@ class NoRedirect(HTTPRedirectHandler):
         raise Error("Unexpected redirect from Apify. Request stopped.")
 
 
-def request(path, query=None, body=None):
+def request(path, query=None, body=None, *, pagination=None):
     token = os.environ.get("APIFY_TOKEN", "").strip()
     if not token:
         raise Error("Set APIFY_TOKEN in your environment. Never pass a token on the command line.")
@@ -40,8 +44,24 @@ def request(path, query=None, body=None):
     try:
         req = Request(url, data=payload, headers=headers)
         with build_opener(NoRedirect).open(req, timeout=60) as response:
+            if pagination is not None:
+                for field in ("Offset", "Total"):
+                    value = response.headers.get("X-Apify-Pagination-" + field)
+                    if value is not None:
+                        pagination[field] = int(value)
             result = json.load(response)
     except HTTPError as exc:
+        exc.close()
+        if exc.code in (401, 403, 404) and path.startswith(("/actor-runs/", "/datasets/")):
+            raise Error(
+                f'HTTP {exc.code} reading the run or dataset. Check the token and run ID. Do not start another run. '
+                'In Apify token settings enable "Allow this token to access default run storages" '
+                'and grant List runs if using a replacement token. Use --run-id with the existing run from '
+                'Console → Runs, or export its dataset there. See docs/APIFY.md.'
+            ) from None
+        if exc.code == 403:
+            raise Error("HTTP 403. Check token permissions for account usage and this Actor "
+                        "in docs/APIFY.md. Check Console → Runs before trying again.") from None
         raise Error(f"Apify returned HTTP {exc.code}. Check the Console and token permissions.") from None
     except (OSError, HTTPException, ValueError):
         raise Error("Apify request failed. Check your connection and the Console.") from None
@@ -104,15 +124,34 @@ def fetch_dataset(run_id):
 
 
 def download(dataset, out, handle):
+    expected = None
+    seen_pages = set()
     offset = 0
     out.write("[")
+    # A server can return fewer rows than requested even when more pages exist.
+    # Use the items endpoint's total. Separate dataset metadata can lag new writes.
     while True:
         query = {"format": "json", "offset": offset, "limit": PAGE, "fields": FIELDS}
-        rows = request(f"/datasets/{dataset}/items", query)
+        pagination = {}
+        rows = request(f"/datasets/{dataset}/items", query, pagination=pagination)
         if not isinstance(rows, list):
             raise Error("Unexpected dataset response.")
+        if expected is None:
+            expected = pagination.get("Total")
+            if expected is None or expected < 0:
+                raise Error("Missing dataset total. Verify the export in Console or retry with --run-id.")
+        if pagination.get("Offset", offset) != offset or pagination.get("Total", expected) != expected:
+            raise Error("Dataset pagination changed. Use --run-id to retry the download.")
         if not rows:
             break
+        if len(rows) > PAGE or not all(isinstance(row, dict) for row in rows):
+            raise Error("Unexpected dataset page. Inspect the existing run in Console.")
+        if offset + len(rows) > expected:
+            raise Error("Dataset exceeds its reported size. Use --run-id to retry the download.")
+        page = tuple(str(row.get("user_id") or row.get("screen_name") or "") for row in rows)
+        if not all(page) or page in seen_pages:
+            raise Error("Missing profile IDs or repeated page. Use --run-id to retry the download.")
+        seen_pages.add(page)
         for row in rows:
             source = row.get("source_screen_name", "").lower()
             if (row.get("status") != "success" or row.get("relationship_type") != "followers"
@@ -123,11 +162,12 @@ def download(dataset, out, handle):
                 out.write(",")
             json.dump({k: row[k] for k in FIELDS.split(",") if k in row}, out, ensure_ascii=False)
             offset += 1
-        if len(rows) < PAGE:
-            break
-    out.write("]\n")
+    if offset != expected:
+        raise Error(f"Incomplete download ({offset:,} of {expected:,} rows). "
+                    "Use --run-id to retry the download without starting a new run.")
     if not offset:
         raise Error("No profiles returned. Inspect this run before trying again.")
+    out.write("]\n")
     return offset
 
 
@@ -152,6 +192,7 @@ def main(argv=None):
         if args.confirm or args.handle or args.output or args.run_id:
             raise Error("Use --check-credit by itself.")
         print(f"Apify Free balance estimate: USD {available_credit():.2f}. No run started.")
+        print(STORAGE_REMINDER)
         return
     if not args.output:
         raise Error("Choose a new --output path ending in .json.")
@@ -173,6 +214,8 @@ def main(argv=None):
         raise Error("Choose a new .json output path. Existing files are never replaced.")
     if not args.confirm:
         print("Dry run. No requests or files created.", summary)
+        if not args.run_id:
+            print(STORAGE_REMINDER)
         return
 
     path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
@@ -187,7 +230,13 @@ def main(argv=None):
                 print("Starting once.", summary, "If interrupted, use the run ID from Console.")
                 run = request(f"/actors/{ACTOR}/runs", {"maxTotalChargeUsd": str(args.max_usd)}, body)
                 args.run_id = run["id"]
-            count = download(fetch_dataset(args.run_id), out, args.handle)
+            try:
+                count = download(fetch_dataset(args.run_id), out, args.handle)
+            except Error as exc:
+                if "--run-id" in str(exc):
+                    raise
+                raise Error(f"{exc} Check Console → Runs. For a completed run, retry the download "
+                            "with --run-id to avoid another charge.") from None
         os.link(temp, path)  # Publish a complete file only if the destination is still free.
     print(f"Saved {count:,} follower rows. Open index.html and select your JSON file.")
 

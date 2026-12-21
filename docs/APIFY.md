@@ -20,7 +20,13 @@ With Python 3.10+ installed, open a terminal in the unzipped project. Replace `Y
 python3 scripts/apify.py YOUR_HANDLE --limit 100 --max-usd 1 --output private/followers.json
 ```
 
-In Apify Console → **Settings → API & Integrations**, create a [limited token](https://docs.apify.com/account/api-tokens/limited-permissions). It needs to read your plan and usage, read and run this Actor, and read the resulting run and dataset. Keep the token out of the project, command history and screenshots. Set it as `APIFY_TOKEN` in your terminal session. This example for Bash or Zsh prompts without displaying the token.
+In Apify Console → **Settings → API & Integrations**, create a [limited token](https://docs.apify.com/account/api-tokens/limited-permissions). Check these settings **before starting the scraper**.
+
+1. Grant read access to your plan and usage.
+2. Under resource-specific permissions, select `arjun_code/x-twitter-followers-followings-scraper`. Allow reading and running this Actor. Add **List runs** if you need to recover a run started with a different token.
+3. Turn on [**Allow this token to access default run storages**](https://docs.apify.com/account/api-tokens/limited-permissions#default-run-storages). This is off by default. With restricted storage, a run can spend credits and finish successfully while the token still cannot download the results. The balance check only verifies plan and usage access.
+
+Keep the token out of the project, command history and screenshots. Set it as `APIFY_TOKEN` in your terminal session. This example for Bash or Zsh prompts without displaying the token.
 
 ```sh
 printf 'Apify token (hidden): '
@@ -46,11 +52,24 @@ unset APIFY_TOKEN
 
 The script checks your [Free plan](https://docs.apify.com/api/v2/users-me-get), [usage](https://docs.apify.com/api/v2/users-me-limits-get) and the Actor’s pricing before starting. It passes your dollar ceiling as [`maxTotalChargeUsd`](https://docs.apify.com/api/v2/actors-runs-post). It refuses paid plans and caps above $5 or either available balance. The check cannot reserve credit against concurrent runs. Open the saved JSON in [step 4](#4-open-your-wrap).
 
-**If interrupted**, a remote run can continue. Check Apify Console → **Runs** before retrying. To download an existing successful run, set the token again, replace `RUN_ID` with its ID and choose a fresh output path. This command never starts a new run.
+The downloader checks the number of rows against the [dataset items API’s pagination total](https://docs.apify.com/api/v2/dataset-items-get). It accepts short pages and stops without publishing a file if it detects repeated pages or an incomplete download. A complete download covers what the Actor collected. The account’s displayed follower count can still differ.
+
+### Recover an existing run without spending credits again
+
+If you see **HTTP 403**, a download error or an interruption, check Apify Console → **Runs** first. An interrupted client can leave the scraper running. Keep the run ID private.
+
+- For a successful run, enable default run storage access on the original token. If using a replacement token, grant it **List runs** for this Actor as well. You can also [download the existing dataset](https://docs.apify.com/storage/dataset) from Console.
+- If the run is still active, let it finish. If it failed or hit the spending cap, inspect the log and any partial results in Console.
+- If there is no run, check your plan, usage and Actor permissions before attempting a new collection.
+
+To download the same successful run, set your token again and choose a fresh output path. This Bash or Zsh command prompts for the ID to keep it out of shell history. It never starts another run.
 
 ```sh
-python3 scripts/apify.py --run-id RUN_ID --output private/recovered.json --confirm
-unset APIFY_TOKEN
+printf 'Existing run ID (hidden): '
+read -rs RUN_ID
+printf '\n'
+python3 scripts/apify.py --run-id "$RUN_ID" --output private/recovered.json --confirm
+unset RUN_ID APIFY_TOKEN
 ```
 
 ## 3. Console alternative without a token

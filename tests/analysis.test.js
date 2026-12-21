@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
-const { analyze, normalizeBio, keywordCounts } = require("../analysis.js");
+const { analyze, normalizeBio, keywordCounts, bioSignals, hasFounderTerm } = require("../analysis.js");
 
 const row = (extra = {}) => ({
   status: "success",
@@ -162,4 +162,61 @@ test("a subset of bios gets the same sanitized keywords as a standalone import",
     { label: "Building", count: 2 },
   ]);
   assert.deepEqual(keywordCounts([]), []);
+});
+
+test("long integer IDs survive alongside decimals, exponents and quoted numeric text", () => {
+  const data = analyze([
+    '[{"user_id":9888888888888888888,"score":-0.1234567890123456789,' +
+      '"coords":[12345678901234567.002,12345678901234567e-18,3e-00000000000000012],' +
+      '"description":"keeps \\"1.0000000000000001\\" and 20000000000000000e2"}]',
+  ]);
+  assert.equal(data.profiles[0].id, "9888888888888888888");
+  assert.equal(data.profiles[0].bio, 'keeps "1.0000000000000001" and 20000000000000000e2');
+});
+
+test("company searches and X mentions exclude email and URL components", () => {
+  const sample = bioSignals(
+    "Art at @Sample_1, @Sample_2. Contact writer+art@amazon.invalid " +
+      "or https://site.invalid/@fake www.example.invalid/Oracle netflix.invalid/social",
+  );
+  assert.deepEqual(sample.mentions, ["Sample_1", "Sample_2"]);
+  assert.equal(sample.companyText, "Art at @Sample_1, @Sample_2. Contact or");
+  assert.deepEqual(bioSignals("a@amazon.invalid"), { companyText: "", mentions: [] });
+  assert.deepEqual(bioSignals("(@Solo),b@host.invalid @WayTooLongToBeAHandle").mentions, ["Solo"]);
+  assert.deepEqual(bioSignals("Plain OpenAI text").mentions, []);
+  assert.equal(bioSignals("Plain OpenAI text").companyText, "Plain OpenAI text");
+});
+
+test("founder terms and startup themes exclude office roles without removing other evidence", () => {
+  for (const bio of [
+    "Founder’s Office",
+    "Founder’s-Office",
+    "Founder´s Office",
+    "Founders Office",
+    "Founders’ Office",
+    "Co-Founder’s Office",
+    "COFOUNDERS' OFFICE",
+    "co founder office",
+    "Writer @founder",
+  ]) {
+    assert.equal(hasFounderTerm(bio), false, bio);
+    assert.equal(
+      snapshot(row({ description: bio })).themes.some((x) => x.label === "Startups & founders"),
+      false,
+      bio,
+    );
+  }
+  for (const bio of [
+    "founders",
+    "Co-founder",
+    "cofounders",
+    "co founder",
+    "Founder’s Office / now founder",
+  ]) {
+    assert.equal(hasFounderTerm(bio), true, bio);
+    assert.equal(snapshot(row({ description: bio })).themes[0].label, "Startups & founders");
+  }
+  const startup = "Founder’s office at a startup";
+  assert.equal(hasFounderTerm(startup), false);
+  assert.equal(snapshot(row({ description: startup })).themes[0].label, "Startups & founders");
 });

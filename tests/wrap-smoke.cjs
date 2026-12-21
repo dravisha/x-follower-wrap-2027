@@ -107,3 +107,62 @@ test("CLI exports a clearly marked fictional wrap without overwriting prior outp
   generate(t, false));
 test("CLI exports only aggregates for a fictional CSV and creative highlights", (t) =>
   generate(t, true));
+
+test("offline UI keeps the poster, report and draft consistent when groups don't overlap", async (t) => {
+  const { launch } = require("../scripts/browser.cjs");
+  const { pathToFileURL } = require("node:url");
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.route(/^https?:/, (route) => route.abort());
+  const failures = [];
+  page.on("pageerror", (err) => failures.push(err.message));
+  await page.goto(pathToFileURL(path.join(root, "index.html")).href);
+  await page.waitForSelector("#image:enabled", { timeout: 5000 });
+
+  // Capture the text sent to the canvas, including small footnotes.
+  await page.evaluate(() => {
+    const original = CanvasRenderingContext2D.prototype.fillText;
+    window.labels = [];
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+      window.labels.push(text);
+      return original.call(this, text, ...args);
+    };
+  });
+  async function preview(contents, focus) {
+    await page.evaluate(() => {
+      window.labels = [];
+    });
+    await page
+      .locator("#files")
+      .setInputFiles({ name: "data.csv", mimeType: "text/csv", buffer: Buffer.from(contents) });
+    await page.locator("#focus").fill(focus);
+    await page.locator('button[type="submit"]').click();
+    await page.waitForSelector("#image:enabled", { timeout: 5000 });
+    return page.evaluate(() => ({
+      poster: window.labels.join("\n"),
+      report: document.querySelector("#wrap-report").textContent,
+      post: document.querySelector("#caption").textContent,
+    }));
+  }
+  const disjoint = await preview("Name,Bio\nA,writer\nB,engineer", "Writers, Engineers");
+  assert.match(disjoint.poster, /Share of 2 bios/);
+  assert.doesNotMatch(disjoint.poster, /groups overlap/i);
+  assert.match(disjoint.post, /no bio matched more than one/i);
+  assert.match(disjoint.report, /0 matched two or more/);
+
+  const overlapping = await preview(
+    "Name,Bio\nA,writer and engineer\nB,engineer",
+    "Writers, Engineers",
+  );
+  assert.match(overlapping.poster, /Groups overlap/);
+  assert.match(overlapping.report, /1 matched two or more/);
+
+  const contacts = await preview(
+    "Name,Bio\nA,art@amazon.invalid\nB,Founder’s office\nC,https://example.invalid/@OpenAI",
+    "",
+  );
+  assert.doesNotMatch(contacts.poster, /Topics overlap|Amazon|OpenAI|Startups & founders/);
+  assert.doesNotMatch(contacts.report, /Amazon|OpenAI|Startups & founders/);
+  assert.deepEqual(failures, []);
+});

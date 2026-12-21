@@ -49,7 +49,10 @@
       "(?:^|[^\\p{L}\\p{N}_])(?:" + words.join("|") + ")(?![\\p{L}\\p{N}_])",
       "u",
     );
-    return (bio) => pattern.test(bio);
+    // Apply the role exclusion regardless of the display label or whether this
+    // matcher is used for a group or a detail. Explicit office searches still work.
+    const searchForFounder = terms.some(api.hasFounderTerm);
+    return (bio) => pattern.test(searchForFounder ? api.withoutFounderOffice(bio) : bio);
   }
   function members(profiles, focus) {
     if (!Array.isArray(focus) || focus.length < 1 || focus.length > 3)

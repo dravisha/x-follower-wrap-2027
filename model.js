@@ -2,6 +2,7 @@
 (function () {
   "use strict";
   const Focus = typeof module !== "undefined" ? require("./focus") : globalThis.WrapFocus;
+  const { bioSignals } = typeof module !== "undefined" ? require("./analysis.js") : globalThis.WrapData;
   const brands = [
     ["openai", "OpenAI", /\bopenai\b/i, 66],
     ["anthropic", "Anthropic", /\banthropic(?:ai)?\b/i, 68],
@@ -14,6 +15,10 @@
     ["netflix", "Netflix", /\bnetflix\b/i, 60],
     ["oracle", "Oracle", /\boracle\b/i, 74],
   ];
+  function hasTeamMention(bio) {
+    const { companyText } = bioSignals(bio);
+    return brands.some(([, , pattern]) => pattern.test(companyText));
+  }
   const num = (n) => n.toLocaleString("en-US");
   const percent = (n, d) => (d ? ((100 * n) / d).toFixed(1) + "%" : "0%");
   function money(n, lower = false) {
@@ -43,7 +48,7 @@
       return false;
     }
   }
-  function research(profiles, extra, demo) {
+  function research(profiles, extra, demo, signals) {
     check(
       extra && typeof extra === "object" && !Array.isArray(extra),
       "Expected a highlights JSON object.",
@@ -137,8 +142,7 @@
         size,
         count: teams.length
           ? +teams.some((t) => t.key === key)
-          : profiles.filter((p) => !p.protected && pattern.test(p.bio.replace(/https?:\/\/\S+/gi, " ")))
-              .length,
+          : signals.filter((s, i) => !profiles[i].protected && pattern.test(s.companyText)).length,
       }))
       .filter((b) => b.count);
     return {
@@ -167,7 +171,8 @@
     check(data.withBio > 0, "No bios found. Choose a profile export with descriptions.");
     const { profiles, protectedCount, total, withBio, duplicates, skipped, words, overlaps } = data;
     const demo = opts.demo === true;
-    const extra = research(profiles, opts.highlights || {}, demo);
+    const signals = profiles.map((p) => bioSignals(p.bio));
+    const extra = research(profiles, opts.highlights || {}, demo, signals);
     const lengths = profiles
       .filter((p) => p.bio)
       .map((p) => p.bio.split(/\s+/u).length)
@@ -183,14 +188,11 @@
       count: lengths.filter((l) => l >= lo && l <= hi).length,
     }));
     const writing = [
-      ["Links", /https?:\/\/|www\./i],
-      ["Mentions", /@[a-z_0-9]+/i],
-      ["Emoji", /\p{Extended_Pictographic}/u],
-      ["Hashtags", /#[\p{L}\d_]+/u],
-    ].map(([label, re]) => ({
-      label,
-      count: profiles.filter((p) => re.test(p.bio)).length,
-    }));
+      ["Links", (p) => /https?:\/\/|www\./i.test(p.bio)],
+      ["Mentions", (_, i) => signals[i].mentions.length > 0],
+      ["Emoji", (p) => /\p{Extended_Pictographic}/u.test(p.bio)],
+      ["Hashtags", (_, i) => /#[\p{L}\d_]+/u.test(signals[i].companyText)],
+    ].map(([label, matches]) => ({ label, count: profiles.filter(matches).length }));
     const focus = opts.highlights?.focus ? Focus.summarize(profiles, opts.highlights.focus) : null;
     if (focus && !extra.reviewed) extra.logos = [];
     const themes = focus
@@ -244,9 +246,7 @@
     const names = top.label
       .split(" + ")
       .map((s) => (s === "AI" ? "AI" : s === "Creative" ? "creative work" : s.toLowerCase()));
-    return (
-      bios(top.count) + (top.count === 1 ? " mentions" : " mention") + " both " + list(names) + "."
-    );
+    return bios(top.count) + " matched both the " + list(names) + " themes.";
   }
 
   // Prefer a direct comparison when both samples are large enough to make
@@ -256,7 +256,6 @@
     const rest = d && m.withBio - d.base;
     const groups = [...m.themes].sort((a, b) => b.count - a.count);
     const [first, second] = groups;
-    const phrase = (label) => (/^[A-Z][a-z]+$/.test(label) ? label.toLowerCase() : "“" + label + "”");
     const near = second && second.count >= 10 && first.count - second.count === 1;
     const compare =
       d &&
@@ -269,18 +268,18 @@
     const lines = [];
     if (near) lines.push("A single bio separated the two biggest groups I looked for.");
     if (short) {
-      const counts = groups.map((g) => num(g.count) + " mentioned " + phrase(g.label));
-      lines.push("Of the " + num(m.withBio) + " X follower bios I read, " + list(counts) + ".");
+      const counts = groups.map((g) => g.label + " · " + num(g.count));
+      lines.push("Keyword matches across " + num(m.withBio) + " X bios\n" + counts.join("\n"));
     }
     if (compare) {
       const topic = d.label.replace(/\s+mentions?$/i, "");
       lines.push(
-        topic +
-          " came up in " +
-          percent(d.count, d.base) +
-          " of bios mentioning " +
-          phrase(d.group) +
-          ", compared with " +
+        percent(d.count, d.base) +
+          " of bios in the " +
+          d.group +
+          " group matched “" +
+          topic +
+          "”, compared with " +
           percent(d.outside, rest) +
           " of the rest.",
       );
@@ -486,7 +485,7 @@
     if (notes.length) lines.push(notes.join(" "));
     return lines.join("\n\n");
   }
-  const api = { build, caption, fullPost, percent, num };
+  const api = { build, caption, fullPost, percent, num, hasTeamMention };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.WrapModel = api;
 })();

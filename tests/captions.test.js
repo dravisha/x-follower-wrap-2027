@@ -13,7 +13,7 @@ test("generic copy compares actual keyword counts without inventing a winner in 
   const text = caption(build(base));
   assert.match(text, /“building” appeared in 8 of the 42/);
   assert.match(text, /more than “engineer” \(6\) or “founder” \(5\)/);
-  assert.match(text, /2 bios mention both engineering and investing/);
+  assert.match(text, /2 bios matched both the engineering and investing themes/);
   const equal = caption(
     draft([
       { name: "One", bio: "AI tech" },
@@ -89,8 +89,32 @@ test("an outside comparison uses the remaining bios rather than all profiles", (
     assert.match(text, /single bio separated/);
     assert.match(
       text,
-      /Art came up in 60.0% of bios mentioning writers, compared with 5.0% of the rest/,
+      /60.0% of bios in the Writers group matched “Art”, compared with 5.0% of the rest/,
     );
   }
   assert.ok(weight(caption(m)) <= 280);
+});
+
+test("copy describes category and synonym matches without claiming literal mentions", () => {
+  const generic = draft([
+    { name: "A", bio: "growth pm" },
+    { name: "B", bio: "growth pm" },
+  ]);
+  for (const text of [caption(generic), fullPost(generic)]) {
+    assert.match(text, /matched both the product and marketing themes/);
+    assert.doesNotMatch(text, /mention both product and marketing/);
+  }
+  const rows = Array.from({ length: 30 }, (_, i) => ({
+    name: "Sample " + i,
+    bio: i < 12 ? "novelist books" : "teacher",
+  }));
+  const focus = [
+    { label: "Writers", terms: ["novelist"], details: [{ label: "Publishing", terms: ["books"] }] },
+  ];
+  const custom = draft(rows, { highlights: { focus } });
+  assert.match(caption(custom), /Writers · 12/);
+  for (const text of [caption(custom), fullPost(custom)]) {
+    assert.doesNotMatch(text, /mention(?:ed|ing) writers/i);
+    assert.match(text, /matched “Publishing”/);
+  }
 });

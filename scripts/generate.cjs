@@ -8,22 +8,7 @@ const { analyze } = require("../analysis.js");
 const { build, caption, fullPost } = require("../model.js");
 const demo = require("../examples/demo.js");
 
-async function launch() {
-  const { chromium } = require("playwright-core");
-  const env = { ...process.env };
-  delete env.APIFY_TOKEN;
-  delete env.X_BEARER_TOKEN;
-  for (const channel of ["chrome", "msedge", undefined]) {
-    try {
-      return await chromium.launch({ channel, headless: true, env });
-    } catch {
-      /* Try the next installed Chromium browser. */
-    }
-  }
-  throw Error(
-    "Install Chrome or Edge, or run npx playwright-core install chromium. You can also open index.html directly.",
-  );
-}
+const { launch } = require("./browser.cjs");
 
 async function run() {
   const { values } = parseArgs({

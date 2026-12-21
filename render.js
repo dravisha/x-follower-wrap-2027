@@ -132,16 +132,14 @@ globalThis.paintWrap = async function (canvas, m) {
         : "How long are the bios?",
     670,
   );
-  note(
-    1220,
-    326,
-    "Share of " +
-      num(m.withBio) +
-      " bios" +
-      (m.focus ? " · Groups overlap" : terms ? " · Topics overlap" : ""),
-    464,
-    "right",
-  );
+  const overlap = m.focus
+    ? m.focus.overlap > 0
+      ? " · Groups overlap"
+      : ""
+    : themes.length > 1 && m.overlaps.length
+      ? " · Topics overlap"
+      : "";
+  note(1220, 326, "Share of " + num(m.withBio) + " bios" + overlap, 464, "right");
   themes.forEach(({ label, count }, i) => {
     const x = 60 + (i * 1195) / themes.length;
     donut(x + 43, 408, count / m.withBio);

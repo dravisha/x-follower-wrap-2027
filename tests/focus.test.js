@@ -66,3 +66,16 @@ test("a group without a predefined outcome discovers a frequent non-defining key
   assert.equal(m.focus.featured.automatic, true);
   assert.equal(m.focus.featured.base, 40);
 });
+
+test("the Founders group excludes office roles for both built-in and supplied terms", () => {
+  const input = analyze([
+    "name,bio\nOne,Co-Founder’s Office\nTwo,Founders Office\nThree,Founder’s office and co-founder\n" +
+      "Four,Founder\nFive,Company owner\nSix,Co-founder",
+  ]);
+  const count = (focus) => build(input, { highlights: { focus } }).focus.total;
+  assert.equal(count(simple("Founders")), 3);
+  assert.equal(count([{ label: "Startup leaders", terms: ["founder", "co-founder"] }]), 3);
+  assert.equal(count([{ label: "FOUNDERS", terms: ["founder", "founders", "co-founder"] }]), 3);
+  assert.equal(count([{ label: "Founders", terms: ["co-founder", "owner"] }]), 3);
+  assert.equal(count([{ label: "Office roles", terms: ["founders office", "founder’s office"] }]), 3);
+});
