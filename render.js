@@ -124,7 +124,7 @@ globalThis.paintWrap = async function (canvas, m) {
     60,
     328,
     m.focus
-      ? "Profiles I looked for"
+      ? "Groups in my audience"
       : terms
         ? themes.length === 3
           ? "Top three themes in follower bios"

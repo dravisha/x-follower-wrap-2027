@@ -7,11 +7,12 @@ npm ci --ignore-scripts
 npm test
 python3 -m unittest discover -s tests -p 'test_*.py'
 npm run demo
+node tests/wrap-smoke.cjs
 ```
 
 The tests use invented records and mocked APIs. They never launch a scraper. The demo renders through an installed Chrome, Edge or Playwright Chromium. To rerun it, choose a fresh folder with `node scripts/generate.cjs --demo --out private/another-demo`.
 
-The static page uses local scripts and assets. The command-line renderer passes only the aggregate model to a headless browser. No remote font service, analytics or AI API is needed for rendering.
+The smoke tests generate a fictional wrap and a custom CSV wrap, including PDF, image, drafts and summary. They need an installed browser. The static page uses local scripts and assets. The CLI prints the same HTML report using Chromium, preserving selectable text. The command-line renderer passes only the aggregate model to a headless browser. No remote font service, analytics or AI API is needed for rendering.
 
 ## Credits
 

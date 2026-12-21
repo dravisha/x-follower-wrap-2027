@@ -15,6 +15,8 @@
     <script defer src="model.js"></script>
     <script defer src="examples/demo.js"></script>
     <script defer src="render.js"></script>
+    <link rel="stylesheet" href="report.css" />
+    <script defer src="report.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body>
@@ -37,9 +39,12 @@
             autocomplete="off"
             maxlength="16"
           />
-          <label for="focus">Follower groups to feature <span>Optional</span></label>
+          <label for="focus">Follower groups to explore <span>Optional</span></label>
           <input id="focus" placeholder="Writers, designers, educators" autocomplete="off" />
-          <small>Enter up to three groups, separated by commas. Your graphic and drafts will show stats for each.</small>
+          <small
+            >Enter up to three groups, separated by commas. See how their bios compare with the rest of
+            your audience.</small
+          >
           <details>
             <summary>Include custom research and team logos</summary>
             <label for="research">Reviewed highlights <span>JSON</span></label>
@@ -57,8 +62,10 @@
           <p id="caption"></p>
           <button id="long" disabled>Save longer post</button>
         </details>
+        <button id="report" type="button" disabled>Print report / Save as PDF</button>
         <button class="reset" id="demo">Reset to demo</button>
       </aside>
     </main>
+    <div id="wrap-report"></div>
   </body>
 </html>

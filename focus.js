@@ -98,6 +98,7 @@
   }
   function summarize(profiles, focus) {
     const groups = members(profiles, focus);
+    const allBios = profiles.filter((p) => p.bio).map((p) => api.normalizeBio(p.bio));
     const seen = new Map();
     const details = [];
     const sections = groups.map(({ label: group, rows, details: items }) => {
@@ -111,7 +112,8 @@
         const count = checked
           ? countVerified(item.evidence, rows)
           : rows.filter((r) => match(r.clean)).length;
-        details.push({ group, label: name, count, base: rows.length, checked });
+        const outside = checked ? null : allBios.filter(match).length - count;
+        details.push({ group, label: name, count, base: rows.length, checked, outside });
       }
       return {
         label: group,
@@ -120,6 +122,44 @@
       };
     });
     if (details.length > 5) throw Error("Choose up to five details across the three groups.");
+    // With no detail definitions, compare common words in each group to the other bios.
+    // Require reasonable sample sizes and avoid choosing the group's own search words.
+    if (!details.length) {
+      for (const [i, group] of groups.entries()) {
+        const base = group.rows.length,
+          rest = allBios.length - base;
+        if (base < 30 || rest < 30) continue;
+        const defining = new Set(
+          focus[i].terms
+            .join(" ")
+            .toLowerCase()
+            .match(/[a-z]+/g) || [],
+        );
+        const candidates = api
+          .keywordCounts(group.rows.map((r) => r.p.bio))
+          .filter((w) => w.count >= 5 && !defining.has(w.label.toLowerCase()))
+          .map((w) => {
+            const test = matcher([w.label]);
+            const count = group.rows.filter((r) => test(r.clean)).length;
+            const outside = allBios.filter(test).length - count;
+            return { label: w.label, count, outside, gap: count / base - outside / rest };
+          })
+          .filter((x) => x.count >= 5 && x.gap >= 0.05)
+          .sort((a, b) => b.gap - a.gap);
+        if (candidates.length) {
+          const { label, count, outside } = candidates[0];
+          details.push({
+            group: group.label,
+            label,
+            count,
+            base,
+            checked: false,
+            outside,
+            automatic: true,
+          });
+        }
+      }
+    }
     const featured =
       [...details]
         .filter((d) => d.count)

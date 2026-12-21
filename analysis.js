@@ -38,7 +38,7 @@
   ];
   const stop = new Set(
     (
-      "and the to in of for at my ex on with about is are prev " +
+      "and the to in of for at my ex on with about is are prev co " +
       "as by from or be am it we me our us an this that all you your he she they them his her " +
       "can have has was but not just here now formerly previously views own com https http www dm"
     ).split(" "),

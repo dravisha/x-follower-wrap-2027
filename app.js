@@ -6,6 +6,8 @@
   function disable() {
     version++;
     ready = null;
+    el("report").disabled = true;
+    el("wrap-report").replaceChildren();
     el("long").disabled = el("post").disabled = el("image").disabled = true;
     el("caption").textContent = "";
     el("notice").classList.remove("error");
@@ -62,6 +64,8 @@
           model.skipped +
           " skipped. Review before sharing.";
       ready = model;
+      WrapReport.render(model);
+      el("report").disabled = false;
       el("long").disabled = el("post").disabled = el("image").disabled = false;
     } catch (e) {
       if (ticket !== version) return;
@@ -89,5 +93,6 @@
       "x-long-draft.txt",
       new Blob([WrapModel.fullPost(ready) + "\n"], { type: "text/plain;charset=utf-8" }),
     );
+  el("report").onclick = () => window.print();
   show(true);
 })();

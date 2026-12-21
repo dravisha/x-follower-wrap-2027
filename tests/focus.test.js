@@ -53,3 +53,16 @@ test("reviewed details count source-backed group members once and keep evidence 
   for (const handle of ["a2", "a3", "a6"])
     assert.throws(() => report([{ ...item, handle }]), /distinct/);
 });
+
+test("a group without a predefined outcome discovers a frequent non-defining keyword", () => {
+  const input = Array.from({ length: 80 }, (_, i) => ({
+    name: "Sample " + i,
+    bio: (i < 40 ? "writer" : "engineer") + (i < 12 || i >= 75 ? " music" : ""),
+  }));
+  const m = build(analyze([JSON.stringify(input)]), { highlights: { focus: simple("Writers") } });
+  assert.equal(m.focus.featured.label, "Music");
+  assert.equal(m.focus.featured.count, 12);
+  assert.equal(m.focus.featured.outside, 5);
+  assert.equal(m.focus.featured.automatic, true);
+  assert.equal(m.focus.featured.base, 40);
+});

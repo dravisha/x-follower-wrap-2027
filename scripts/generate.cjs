@@ -59,7 +59,7 @@ async function run() {
   }
   const m = build(analyze(input), { demo: values.demo, handle: values.handle, highlights });
   const browser = await launch();
-  let img;
+  let img, pdf;
   try {
     const page = await browser.newPage();
     await page.route(/^https?:/, (route) => route.abort());
@@ -70,6 +70,14 @@ async function run() {
       await paintWrap(canvas, model);
       return canvas.toDataURL("image/png").split(",")[1];
     }, m);
+    await page.emulateMedia({ media: "print" });
+    await page.evaluate(async (model) => {
+      document.title = model.demo ? "X Follower Wrap | Fictional demo" : "X Follower Wrap";
+      WrapReport.render(model);
+      await document.fonts.ready;
+      WrapReport.checkLayout();
+    }, m);
+    pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true, tagged: true });
   } finally {
     await browser.close();
   }
@@ -77,10 +85,11 @@ async function run() {
   fs.mkdirSync(folder, { mode: 0o700 });
   const write = (name, v) => fs.writeFileSync(path.join(folder, name), v, { mode: 0o600, flag: "wx" });
   write("wrap.png", Buffer.from(img, "base64"));
+  write("report.pdf", pdf);
   write("post.txt", caption(m) + "\n");
   write("post-long.txt", fullPost(m) + "\n");
   write("summary.json", JSON.stringify(m, null, 2) + "\n");
-  console.log("Wrote wrap.png, post.txt, post-long.txt and summary.json to", values.out);
+  console.log("Wrote report.pdf, wrap.png, post.txt, post-long.txt and summary.json to", values.out);
   console.log(
     m.total,
     "followers analyzed,",

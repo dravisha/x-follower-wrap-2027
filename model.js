@@ -143,6 +143,11 @@
       .filter((b) => b.count);
     return {
       founders: founders.map((r) => ({ label: r.space.trim(), value: money(r.fundingUSD, r.minimum) })),
+      investmentRoles: {
+        partners: vcs.filter((r) => r.role === "partner").length,
+        directors: vcs.filter((r) => r.role === "managing director").length,
+      },
+      disclosureDates: [...new Set([...vcs, ...founders].map((r) => r.asOf))].sort(),
       raised: total(founders, "fundingUSD"),
       aum: total(vcs, "aumUSD"),
       firms: vcs.length,
@@ -203,6 +208,7 @@
       skipped,
       protectedCount,
       themes,
+      report: { themes: data.themes, keywords: words },
       words: words.slice(0, 5),
       overlaps: overlaps?.slice(0, 5) || [],
       groups,
@@ -213,151 +219,271 @@
     return result;
   }
 
-  function caption(m) {
-    const lines = [
-      (m.demo ? "Fictional demo · " : "") + "I looked at " + num(m.total) + " of my X followers.",
-    ];
-    if (m.focus) {
-      lines.push(
-        "Among " +
-          num(m.withBio) +
-          " bios\n" +
-          m.themes
-            .map((t) => t.label + " · " + num(t.count) + " (" + percent(t.count, m.withBio) + ")")
-            .join("\n"),
-      );
-      const best = m.focus.featured;
-      if (best)
-        lines.push(
-          best.group +
-            " · " +
-            best.label +
-            " — " +
-            num(best.count) +
-            " of " +
-            num(best.base) +
-            (best.checked ? " verified" : " bios"),
-        );
+  const list = (items) => new Intl.ListFormat("en").format(items);
+  const bios = (n) => num(n) + (n === 1 ? " bio" : " bios");
+  const term = (w) => "“" + (/^[A-Z]+$/.test(w.label) ? w.label : w.label.toLowerCase()) + "”";
+  const frequency = (w) => term(w) + " (" + num(w.count) + ")";
+
+  function keywordLead(m, compact = false) {
+    const [a, b, c] = m.words;
+    if (!a) return "";
+    const result = compact
+      ? bios(a.count)
+      : num(a.count) + " of the " + num(m.withBio) + " X follower bios I checked";
+    if (b && a.count === b.count)
+      return term(a) + " and " + term(b) + " each appeared in " + result + ".";
+    const comparison = b
+      ? " That’s more than " + frequency(b) + (c ? " or " + frequency(c) : "") + "."
+      : "";
+    return term(a) + " appeared in " + result + "." + comparison;
+  }
+
+  function overlapLine(m) {
+    const top = m.overlaps[0];
+    if (!top) return "";
+    const names = top.label
+      .split(" + ")
+      .map((s) => (s === "AI" ? "AI" : s === "Creative" ? "creative work" : s.toLowerCase()));
+    return (
+      bios(top.count) + (top.count === 1 ? " mentions" : " mention") + " both " + list(names) + "."
+    );
+  }
+
+  // Prefer a direct comparison when both samples are large enough to make
+  // percentages useful. A reviewed detail has no measured comparison group.
+  function focusStory(m, short) {
+    const d = m.focus.featured;
+    const rest = d && m.withBio - d.base;
+    const groups = [...m.themes].sort((a, b) => b.count - a.count);
+    const [first, second] = groups;
+    const phrase = (label) => (/^[A-Z][a-z]+$/.test(label) ? label.toLowerCase() : "“" + label + "”");
+    const near = second && second.count >= 10 && first.count - second.count === 1;
+    const compare =
+      d &&
+      !d.checked &&
+      Number.isInteger(d.outside) &&
+      d.base >= 10 &&
+      rest >= 10 &&
+      percent(d.count, d.base) !== percent(d.outside, rest);
+    if (!compare && !near) return "";
+    const lines = [];
+    if (near) lines.push("A single bio separated the two biggest groups I looked for.");
+    if (short) {
+      const counts = groups.map((g) => num(g.count) + " mentioned " + phrase(g.label));
+      lines.push("Of the " + num(m.withBio) + " X follower bios I read, " + list(counts) + ".");
     }
-    if (!m.focus && m.words.length)
+    if (compare) {
+      const topic = d.label.replace(/\s+mentions?$/i, "");
       lines.push(
-        "The top keyword in their bios? “" +
-          m.words[0].label +
-          "” (" +
-          num(m.words[0].count) +
-          " bios).",
+        topic +
+          " came up in " +
+          percent(d.count, d.base) +
+          " of bios mentioning " +
+          phrase(d.group) +
+          ", compared with " +
+          percent(d.outside, rest) +
+          " of the rest.",
       );
-    if (m.raised)
-      lines.push(
-        m.founders.length === 1
-          ? "One follower’s company raised " + m.raised + "."
-          : "The top " + m.founders.length + " founders’ companies raised " + m.raised + " combined.",
-      );
-    if (m.aum)
-      lines.push(
-        m.firms === 1
-          ? "One investor follows me from a VC firm managing " + m.aum + "."
-          : "Investors from " + m.firms + " VC firms managing " + m.aum + " combined follow me.",
-      );
-    if (!m.focus && !m.raised && m.overlaps.length)
-      lines.push(
-        "The most common pairing? " + m.overlaps[0].label + " (" + num(m.overlaps[0].count) + " bios).",
-      );
-    if (!m.focus && !m.aum && m.themes.length)
-      lines.push(
-        percent(m.themes[0].count, m.withBio) +
-          " of bios mention " +
-          m.themes[0].label.toLowerCase() +
-          ".",
-      );
-    lines.push("What should I look for next?");
-    while (lines.join("\n\n").length > 275 && lines.length > 1) lines.pop();
+    }
     return lines.join("\n\n");
   }
-  function fullPost(m) {
-    const lines = [
-      (m.demo ? "Fictional demo · " : "") +
-        "I got curious about who follows me on X. I looked at " +
-        num(m.total) +
-        " profiles, including " +
-        num(m.withBio) +
-        " with bios.",
-    ];
-    if (m.focus) {
-      lines.push(
-        "I looked for " +
-          new Intl.ListFormat("en").format(m.focus.sections.map((g) => g.label.toLowerCase())) +
-          ". " +
-          num(m.focus.total) +
-          " bios matched at least one group.",
+
+  function withinGroup(focus) {
+    const d = focus.featured;
+    if (d) {
+      const group = "“" + d.group + "”";
+      const detail = "“" + d.label + "”";
+      if (d.checked)
+        return (
+          "I could verify " +
+          detail +
+          " for " +
+          num(d.count) +
+          " of the " +
+          num(d.base) +
+          " " +
+          group +
+          " matches using public sources."
+        );
+      return (
+        num(d.count) +
+        " of the " +
+        bios(d.base) +
+        " matching " +
+        group +
+        " also matched " +
+        detail +
+        "."
       );
+    }
+    if (focus.overlap) return bios(focus.overlap) + " matched more than one group.";
+    if (focus.total && focus.sections.length > 1) return "No bio matched more than one group.";
+    return "";
+  }
+
+  function fundingLine(m) {
+    if (!m.raised) return "";
+    const n = m.founders.length;
+    return n === 1
+      ? "One follower’s company raised " + m.raised + "."
+      : n + " companies founded by people who follow me raised " + m.raised + " in total.";
+  }
+
+  function investorLine(m, full = false) {
+    if (!m.aum) return "";
+    if (m.firms === 1) {
+      const role = m.md ? "managing director" : "partner";
+      const amount = full ? "with " + m.aum + " in assets under management" : "managing " + m.aum;
+      return "A " + role + " at a VC firm " + amount + " follows me.";
+    }
+    const roles = m.md && m.partner ? "Investors" : m.md ? "Managing directors" : "Partners";
+    return (
+      roles +
+      " from " +
+      num(m.firms) +
+      " VC firms follow me. " +
+      (full
+        ? "Those firms report a combined " + m.aum + " in assets under management."
+        : "Their firms manage " + m.aum + " combined.")
+    );
+  }
+
+  // Reserve two units per non-ASCII code point, even for punctuation and emoji sequences.
+  function fitsPost(text) {
+    const padded = text.replace(/(?:[\p{L}\d-]+\.)+[\p{L}]{2,}/gu, (domain) => domain.padEnd(23, " "));
+    return Array.from(padded).reduce((n, ch) => n + (ch.codePointAt(0) < 128 ? 1 : 2), 0) <= 280;
+  }
+
+  function caption(m) {
+    const lines = m.demo ? ["Fictional demo"] : [];
+    function add(line) {
+      if (!line || !fitsPost([...lines, line].join("\n\n"))) return false;
+      lines.push(line);
+      return true;
+    }
+    if (m.focus && !add(focusStory(m, true))) {
+      const header =
+        "I searched " +
+        num(m.withBio) +
+        " X follower " +
+        (m.withBio === 1 ? "bio" : "bios") +
+        (m.themes.length === 1 ? " for one group." : " for these groups.");
+      const groups = m.themes.map(
+        (t) => t.label + " · " + num(t.count) + " (" + percent(t.count, m.withBio) + ")",
+      );
+      const compact = m.themes.map((t) => t.label + " · " + num(t.count));
+      const detail = withinGroup(m.focus);
+      const body =
+        m.themes.length === 1
+          ? "I searched " +
+            bios(m.withBio) +
+            " from my X followers. " +
+            num(m.themes[0].count) +
+            " matched “" +
+            m.themes[0].label +
+            "” (" +
+            percent(m.themes[0].count, m.withBio) +
+            ")."
+          : header + "\n\n" + groups.join("\n");
+      const brief = "Matches in " + bios(m.withBio) + " from my X followers\n\n" + compact.join("\n");
+      const choices = detail ? [body + "\n\n" + detail, brief + "\n\n" + detail] : [];
+      if (![...choices, body, brief].some(add))
+        add(bios(m.focus.total) + " matched my search across " + bios(m.withBio) + " from X.");
+    } else if (!m.focus && !add(keywordLead(m))) {
+      add(
+        "I found " +
+          bios(m.withBio) +
+          " across " +
+          num(m.total) +
+          (m.total === 1 ? " X follower profile." : " X follower profiles."),
+      );
+    }
+    add(fundingLine(m));
+    add(investorLine(m));
+    if (!m.focus && !m.raised && !m.aum) {
+      if (!add(overlapLine(m)) && m.themes.length) {
+        const t = m.themes[0];
+        add(bios(t.count) + " matched “" + t.label + "” (" + percent(t.count, m.withBio) + ").");
+      }
+      if (!m.themes.length && !m.words.length)
+        add("Median bio length was " + num(m.median) + (m.median === 1 ? " word." : " words."));
+    }
+    return lines.join("\n\n");
+  }
+
+  function fullPost(m) {
+    const lines = m.demo ? ["Fictional demo"] : [];
+    const sample =
+      "I checked " + num(m.total) + (m.total === 1 ? " X follower profile" : " X follower profiles");
+    lines.push(sample + " and found " + bios(m.withBio) + ".");
+    if (!m.focus && m.words.length) lines.push(keywordLead(m, true));
+    if (m.focus) {
+      const story = focusStory(m, false);
+      if (story) lines.push(story);
+      if (m.focus.sections.length > 1)
+        lines.push(
+          bios(m.focus.total) +
+            " matched at least one group. " +
+            (m.focus.overlap
+              ? num(m.focus.overlap) + " matched more than one."
+              : "No bio matched more than one."),
+        );
       for (const g of m.focus.sections) {
-        const bullets = [
-          g.label + " · " + num(g.count) + " bios (" + percent(g.count, m.withBio) + ")",
-        ];
-        for (const d of m.focus.details.filter((d) => d.group === g.label)) {
+        const bullets = [g.label + " · " + bios(g.count) + " (" + percent(g.count, m.withBio) + ")"];
+        for (const d of m.focus.details.filter((d) => d.group === g.label))
           bullets.push(
             "• " +
               d.label +
               " · " +
-              num(d.count) +
               (d.checked
-                ? " confirmed in public sources"
-                : d.count === 1
-                  ? " matching bio"
-                  : " matching bios"),
+                ? num(d.count) + " confirmed in public sources"
+                : num(d.count) + (d.count === 1 ? " matching bio" : " matching bios")),
           );
-        }
         if (g.words.length)
           bullets.push(
-            "• Top keywords include " +
-              g.words.map((w) => w.label + " (" + num(w.count) + ")").join(", ") +
-              ".",
+            "• " +
+              (g.words.length === 1 ? "Recurring word" : "Recurring words") +
+              " · " +
+              list(g.words.map(frequency)),
           );
         lines.push(bullets.join("\n"));
       }
-    } else if (m.themes.length) {
-      lines.push(
-        "The most common themes overlapped.\n" +
-          m.themes.map((t) => "• " + t.label + " · " + percent(t.count, m.withBio)).join("\n"),
-      );
+    } else {
+      if (m.themes.length) {
+        lines.push(
+          "Themes in the bios\n" +
+            m.themes
+              .map(
+                (t) =>
+                  "• " + t.label + " · " + bios(t.count) + " (" + percent(t.count, m.withBio) + ")",
+              )
+              .join("\n"),
+        );
+      }
+      if (m.overlaps.length) lines.push(overlapLine(m));
+      else if (!m.words.length)
+        lines.push("Median bio length was " + num(m.median) + (m.median === 1 ? " word." : " words."));
     }
-    if (m.words.length)
-      lines.push(
-        "“" +
-          m.words[0].label +
-          "” was the most common keyword. It appeared in " +
-          num(m.words[0].count) +
-          " bios.",
-      );
     if (m.raised)
       lines.push(
-        (m.founders.length === 1
-          ? "One founder’s company raised "
-          : "The " +
-            m.founders.length +
-            " highest company funding totals I could document add up to ") +
-          m.raised +
-          ".\n" +
-          m.founders.map((t) => "• " + t.label + " · " + t.value).join("\n"),
+        fundingLine(m) + "\n" + m.founders.map((t) => "• " + t.label + " · " + t.value).join("\n"),
       );
-    if (m.aum)
-      lines.push(
-        "Investors who follow me represent " +
-          m.firms +
-          " VC " +
-          (m.firms === 1 ? "firm" : "firms") +
-          " reporting " +
-          m.aum +
-          " in assets under management.",
-      );
+    if (m.aum) lines.push(investorLine(m, true));
     if (m.logos.length)
       lines.push(
-        (m.reviewed ? "People who follow me work at " : "I also spotted mentions of ") +
-          m.logos.map((l) => l.label).join(", ") +
+        (m.reviewed
+          ? "I found public profiles linking followers to roles at "
+          : "Follower bios also mention ") +
+          list(m.logos.map((l) => l.label)) +
           ".",
       );
-    lines.push("What else would you be curious to know?");
+    const notes = [];
+    if (m.focus || m.themes.length || (m.logos.length && !m.reviewed))
+      notes.push("Bio matches can reflect interests and past work as well as current roles.");
+    if (m.demo) notes.push("All profiles, affiliations and figures in this demo are fictional.");
+    else if (m.raised || m.aum)
+      notes.push("Funding and asset figures are rounded. Disclosure dates can vary.");
+    if (notes.length) lines.push(notes.join(" "));
     return lines.join("\n\n");
   }
   const api = { build, caption, fullPost, percent, num };

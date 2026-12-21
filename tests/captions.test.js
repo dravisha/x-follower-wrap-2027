@@ -1,0 +1,96 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { analyze } = require("../analysis");
+const { build, caption, fullPost } = require("../model");
+const { data, highlights } = require("../examples/demo");
+const creative = require("../examples/creative.json");
+
+const draft = (rows, opts = {}) => build(analyze([JSON.stringify(rows)]), opts);
+const weight = (s) => [...s].reduce((sum, ch) => sum + (ch.codePointAt(0) < 128 ? 1 : 2), 0);
+
+test("generic copy compares actual keyword counts without inventing a winner in a tie", () => {
+  const base = analyze([data]);
+  const text = caption(build(base));
+  assert.match(text, /“building” appeared in 8 of the 42/);
+  assert.match(text, /more than “engineer” \(6\) or “founder” \(5\)/);
+  assert.match(text, /2 bios mention both engineering and investing/);
+  const equal = caption(
+    draft([
+      { name: "One", bio: "AI tech" },
+      { name: "Two", bio: "AI tech" },
+    ]),
+  );
+  assert.match(equal, /each appeared in 2/);
+  assert.doesNotMatch(equal, /more than|most common/);
+  const sparse = caption(draft([{ name: "One", bio: "Gardens" }]));
+  assert.match(sparse, /1 word\./);
+});
+
+test("selected groups and their subgroups use different denominators", () => {
+  const m = draft(
+    [
+      { name: "One", bio: "Product designer" },
+      { name: "Two", bio: "UX designer" },
+      { name: "Three", bio: "Artist" },
+      { name: "Four", bio: "" },
+    ],
+    { highlights: creative },
+  );
+  const short = caption(m);
+  assert.match(short, /Designers · 2 \(66.7%\)/);
+  assert.match(short, /1 of the 2 bios matching “Designers” also matched “Product”/);
+  assert.doesNotMatch(short, /are designers|work as/);
+  for (const group of creative.focus) {
+    assert.ok(short.includes(group.label));
+    for (const detail of group.details) assert.ok(fullPost(m).includes(detail.label));
+  }
+});
+
+test("large multilingual group labels fit without splitting a line or dropping a group", () => {
+  const focus = ["甲", "乙", "丙"].map((s) => ({
+    label: s.repeat(24),
+    terms: ["writer"],
+    details: [{ label: "丁".repeat(26), terms: ["writer"] }],
+  }));
+  const text = caption(build(analyze([data]), { demo: true, highlights: { focus } }));
+  assert.ok(weight(text) <= 280);
+  for (const group of focus) assert.ok(text.includes(group.label));
+  assert.ok(text.startsWith("Fictional demo"));
+});
+
+test("demo separates company funding and assets, keeps evidence private and identifies teams", () => {
+  const m = build(analyze([data]), { demo: true, highlights });
+  for (const text of [caption(m), fullPost(m)]) {
+    assert.ok(text.startsWith("Fictional demo"));
+    assert.match(text, /raised \$1.8B/);
+    assert.match(text, /\$6.4B/);
+    assert.doesNotMatch(text, /demo_|https|Example fund|What should|What else/);
+  }
+  const long = fullPost(m);
+  assert.ok(weight(caption(m)) <= 280);
+  assert.match(long, /assets under management/);
+  for (const item of [...m.founders, ...m.logos]) assert.ok(long.includes(item.label));
+  const automatic = fullPost(build(analyze([data])));
+  assert.match(automatic, /bios also mention/);
+  assert.doesNotMatch(automatic, /roles at|work at|raised|assets under management/);
+});
+
+test("an outside comparison uses the remaining bios rather than all profiles", () => {
+  const focus = [
+    { label: "Writers", terms: ["writer"], details: [{ label: "Art mentions", terms: ["art"] }] },
+    { label: "Designers", terms: ["designer"] },
+  ];
+  const rows = Array.from({ length: 30 }, (_, n) => ({
+    name: "Sample " + n,
+    bio: (n < 10 ? "writer" : n < 21 ? "designer" : "teacher") + (n < 6 || n === 15 ? " art" : ""),
+  }));
+  const m = draft(rows, { highlights: { focus } });
+  for (const text of [caption(m), fullPost(m)]) {
+    assert.match(text, /single bio separated/);
+    assert.match(
+      text,
+      /Art came up in 60.0% of bios mentioning writers, compared with 5.0% of the rest/,
+    );
+  }
+  assert.ok(weight(caption(m)) <= 280);
+});

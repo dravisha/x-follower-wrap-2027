@@ -2,15 +2,13 @@
 
 Use this workflow when someone wants a wrap. If they only want to develop or test the project, use fictional data and skip collection. Stay in this clone and keep account-specific files under an ignored `private/` directory. Never commit them.
 
-## 1. Ask what would make the result interesting
+## 1. Start with curiosity
 
-Use the handle and constraints already provided. If the user hasn’t chosen an audience, **ask before researching**.
+Ask for the user's X handle if missing. Use any preferences they already provided. If they haven’t chosen groups, ask this before researching.
 
-> Which groups of your followers should I focus on, and what would you like to know about each? I’ll use those stats in your graphic and X post.
->
-> For example, “How much have the founders’ startups raised?” or “Where do the engineers work?” Pick up to three groups or say “surprise me.”
+> Which groups of your followers are you most curious about? You could say “founders, investors and engineers” or “designers and musicians.” I’ll compare their bios with the rest of your audience and look for patterns you might have missed. Pick up to three or say “surprise me.”
 
-Accept any professional or creative groups. Use the user’s own language. Don’t assume a tech audience. If they want more than three, make multiple graphics from the same export. If they say “surprise me”, first review the aggregate counts, then select interesting, well-represented groups. Never infer sensitive personal traits. Keep names anonymous unless explicitly requested.
+Let users name groups without prescribing stats or outcomes. If they have a specific question, include it too. Accept any professional or creative groups. Use the user’s own language. Don’t assume a tech audience. If they want more than three, make multiple graphics from the same export. If they say “surprise me”, first review the aggregate counts, then select interesting, well-represented groups. Never infer sensitive personal traits. Keep names anonymous unless explicitly requested.
 
 ## 2. Get the profiles once
 
@@ -35,7 +33,9 @@ node scripts/generate.cjs --input private/followers.json --handle YOUR_HANDLE --
 
 Read `summary.json`. Report coverage, duplicates and skipped records. Use “profiles analyzed” if coverage is uncertain. The file’s creation date cannot tell you when a person followed. Use fresh output paths for reruns.
 
-**Personalize both outputs.** Read [docs/RESEARCH.md](docs/RESEARCH.md). Create `private/highlights.json` with a `focus` group for each requested profile type, matching terms and up to five specific details across the graphic. Use `scripts/shortlist.cjs` to narrow the research. Check false matches. For claims beyond the bio, use credible public sources, save URLs privately and distinguish the number you could verify from the whole group. Don’t send the follower list to an enrichment service. If web access is unavailable, use measured bio details only and say what remains unverified.
+**Look for patterns, including ordinary or unexpected results.** Start with the whole audience. For each chosen group, investigate useful questions suggested by the bios. For example, look for writers building software, engineers teaching classes or investors mentioning climate. Check each finding against the other bios, excluding the group itself. Keep the same terms for both counts. Show denominators and flag small samples. If the rates are similar, say so. Avoid picking a tiny group or switching definitions to manufacture a surprise.
+
+**Personalize the report, graphic and drafts.** Read [docs/RESEARCH.md](docs/RESEARCH.md). Create `private/highlights.json` with a `focus` group for each requested profile type, matching terms and up to five specific details across the graphic. Use `scripts/shortlist.cjs` to narrow the research. Check false matches. For claims beyond the bio, use credible public sources, save URLs privately and distinguish the number you could verify from the whole group. Don’t send the follower list to an enrichment service. If web access is unavailable, use measured bio details only and say what remains unverified.
 
 Only add founder, investor or team sections where relevant to the user’s choices. Review current roles. Deduplicate companies and firms, and separate assets managed from capital raised. Keep a private note of sources, dates, denominators, selection limits and caveats. Skip unverifiable claims. Never use example amounts or identities.
 
@@ -45,6 +45,6 @@ Only add founder, investor or team sections where relevant to the user’s choic
 node scripts/generate.cjs --input private/followers.json --handle YOUR_HANDLE --highlights private/highlights.json --out private/final
 ```
 
-Check the actual PNG for labels, alignment and readable totals. Confirm the chosen profiles appear in the image and both drafts. Use the generated counts to rewrite the drafts in the user’s voice. Lead with the most surprising supported result, and keep the short one within X’s character limit. Include an unexpected follower only if the match is checked and the user wants names. Never copy someone else’s punchline or statistics.
+Open the final `report.pdf` and check every page. Check `wrap.png` for alignment and readable totals. Verify the reported group sizes, share of nonempty bios, and any comparisons or financial figures against `summary.json`. Confirm the selected groups appear in the graphic, the report and the longer draft. The short tweet can focus on a single finding. Use the generated counts to rewrite the drafts in the user’s voice. Lead with the most surprising supported result, and keep the short one within X’s character limit. Include an unexpected follower only if the match is checked and the user wants names. Never copy someone else’s punchline or statistics.
 
-Deliver local links to the PNG, short and long posts, summary, and private source note. State any sampling or research gaps. Don’t publish a post, push a commit or share the dataset as part of this workflow.
+Deliver local links to the detailed PDF, PNG, short tweet, longer post, summary, and private source note. State any sampling or research gaps. Don’t publish a post, push a commit or share the dataset as part of this workflow.

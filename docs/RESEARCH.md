@@ -4,7 +4,7 @@ Start with a question rather than a fixed set of professions. A writer might ask
 
 ## Choose groups and details
 
-The browser’s **Follower groups to feature** field accepts one to three comma-separated groups. Familiar group names like “Writers” have built-in synonyms in [focus.js](../focus.js). Other labels match that exact word or phrase. For more control, copy [the creative example](../examples/creative.json) to `private/highlights.json` and change the words. Leave the browser’s group field empty when the file supplies groups.
+The browser’s **Follower groups to explore** field accepts one to three comma-separated groups. Familiar group names like “Writers” have built-in synonyms in [focus.js](../focus.js). Other labels match that exact word or phrase. For more control, copy [the creative example](../examples/creative.json) to `private/highlights.json` and change the words. Leave the browser’s group field empty when the file supplies groups.
 
 ```json
 {
@@ -32,6 +32,14 @@ node scripts/shortlist.cjs --input private/followers.json --highlights private/h
 Treat profiles as leads. Verify identity and current role against authoritative public sources. Prefer publisher catalogues, festival programs, official rosters, company announcements or public filings. Use only relevant public information. Keep the source ledger private. If a user requested a deep dive, do that research before finalizing the graphic.
 
 To count a specific accomplishment, replace a detail’s `terms` with an `evidence` array. For example, use `{"label":"Published authors","evidence":[{"handle":"FOLLOWER","source":"HTTPS_SOURCE"}]}`. Replace both placeholders. Every handle must be a distinct follower in the group and must pass the protection check. One credible source per match is required. Keep dates and additional citations in `private/sources.md`. The program checks structure and membership. The researcher must actually read the source. Counts of confirmed matches are minimums.
+
+## Compare each group with other bios
+
+Start with the most frequent words and overlapping themes. Try a relevant detail for each group, including a link you might not expect. You can use the same detail across several groups. Keep the definition consistent throughout.
+
+If no details are supplied, the generator looks for a standout keyword among each group’s 12 most common words. It excludes defining words and requires at least 30 bios on each side, five mentions in the group and a difference of at least five percentage points. These exploratory comparisons are prompts for closer reading.
+
+The PDF compares each detail with the bios outside that particular group. For example, if 12 of 40 writers mention newsletters, that’s 30%. If 6 of the 60 remaining bios mention them, that’s 10%. The difference is 20 percentage points. A group can overlap with other chosen groups. An externally checked accomplishment has no comparable outside rate unless the other profiles received the same review. These comparisons are descriptive and can be unstable for small groups.
 
 ## Optional financial figures and logos
 
