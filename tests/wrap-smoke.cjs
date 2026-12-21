@@ -398,7 +398,8 @@ test("CLI draft includes every canvas label and logo and no private review text"
     const [copy, review] = result.stdout.split("Private review notes · outside the infographic");
     assert.match(review, /What would you keep/);
     assert.doesNotMatch(copy, forbidden);
-    assert.match(copy, /Top five founders.*Funding[\s\S]*\$6.4B[\s\S]*\$1.8B[\s\S]*\[Footnote\]/);
+    assert.match(copy, /\$1\.8B[\s\S]*Top five founders.*Funding[\s\S]*\$6\.4B[\s\S]*\[Footnote\]/);
+    assert.equal(copy.split("$1.8B").length,2,"funding total appears exactly once");
     if (flag.includes("fields")) {
       assert.match(copy, /Field breakdown/);
       assert.doesNotMatch(copy, /Team logos|OpenAI/);

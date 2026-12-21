@@ -2,6 +2,8 @@
 (function () {
   const { num, percent } = typeof module !== "undefined" ? require("./model") : WrapModel;
 
+  const Story = typeof module !== "undefined" ? require("./story") : globalThis.WrapStory;
+
   function add(parent, tag, text, className = "") {
     const el = { tag, text, className, children: [] };
     parent.children.push(el);
@@ -74,12 +76,13 @@
   }
 
   function vocabulary(p, m, compact) {
-    const words = m.words.slice(0, compact ? 3 : 5);
+    const topics = m.topics?.length >= 2 && !!(m.focus || m.milestones.length);
+    const words = (topics ? m.topics : m.words).slice(0, compact ? 3 : 5);
     if (words.length) {
-      const chart = section(p, "Most common keywords");
+      const chart = section(p, topics ? "Other topics in follower bios" : "Most common keywords");
       chart.className = "chart";
       const header = box(chart, "chart-row key");
-      for (const title of ["Word", "Bios", "Share"]) add(header, "span", title);
+      for (const title of [topics ? "Topic" : "Word", "Bios", "Share"]) add(header, "span", title);
       for (const item of words) {
         const row = box(chart, "chart-row");
         add(row, "span", item.label);
@@ -237,35 +240,70 @@
       add(p, "h1", title);
       return p;
     };
-    const milestones = m.milestones || [];
+    const plan = Story.plan(m);
+    const milestones = Story.stories(m).filter((r) => !r.standalone);
+    const works = m.works || [];
+    const reviewed = !!(milestones.length || works.length);
     const teams = m.reviewed ? m.logos.length : 0;
     const vc = m.capital || m.aum;
     const sections = Number(!!m.raised) + Number(!!vc) + Number(!!teams);
     const substantial =
       m.founders.length >= 3 ||
+      (works.length && sections) ||
       (sections >= 2 &&
         (m.founders.length + teams >= 4 || sections === 3 || milestones.length >= 2));
     const separate = substantial && !!(m.themes.length || m.words.length || milestones.length);
     const compact = !separate && (m.raised || vc);
-    const p = page("Who follows me on X?");
+    const leadFact = !plan.collection && plan.lead && !plan.lead.standalone ? plan.lead.fact : null;
+    const p = page(leadFact || (plan.collection ? plan.headline : "Who follows me on X?"));
     const lead =
       m.withBio === m.total
         ? qty(m.withBio, "follower bio") + " analyzed"
         : qty(m.total, "profile") + " analyzed   ·   " + qty(m.withBio, "nonempty bio");
     add(p, "p", lead, "lead");
     audience(p, m);
-    achievements(p, milestones);
-    // Prioritize reviewed achievements and group comparisons over general keywords.
-    if (!milestones.length || (!compact && !m.insights?.length))
-      vocabulary(p, m, compact || milestones.length > 0);
-    findings(p, m, compact || (milestones.length > 0 && !separate && teams));
-    if (
-      !milestones.length &&
-      !sections &&
-      !m.themes.length &&
-      !m.words.length &&
-      !m.insights?.length
-    ) {
+    achievements(
+      p,
+      milestones.filter((t) => t.fact !== leadFact && !t.work),
+    );
+    if (works.length) {
+      const examples = [plan.lead, ...plan.rest]
+        .filter((s) => s?.work)
+        .slice(0, 5)
+        .map((s) => s.work);
+      const title = { film: "Screen credits", song: "Chart positions", paper: "Selected papers" };
+      const block = section(
+        p,
+        examples.every((w) => w.kind === examples[0].kind)
+          ? title[examples[0].kind]
+          : "Selected credits",
+        examples.length < works.length
+          ? "Showing " + examples.length + " of " + works.length + " works"
+          : "",
+      );
+      for (const w of examples) {
+        const row = box(block, "credit");
+        add(row, "b", w.group);
+        add(
+          row,
+          "span",
+          [
+            w.title,
+            Story.source(w),
+            !Story.mentionsMetric(w) && Story.measurement(w),
+            w.relatedFact !== leadFact && w.relatedFact,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        );
+      }
+    }
+    // A short page beats a repeated ranking or a second chart of job titles.
+    if (!reviewed || (!compact && !works.length && m.topics?.length >= 2))
+      vocabulary(p, m, compact || reviewed);
+    if (!reviewed || (!works.length && !compact))
+      findings(p, m, compact || (milestones.length > 0 && !separate && teams));
+    if (!reviewed && !sections && !m.themes.length && !m.words.length && !m.insights?.length) {
       const sparse = section(p, "No recurring keywords yet");
       add(
         sparse,
@@ -287,7 +325,7 @@
       const caveat = m.demo
         ? "Fictional example. All profiles and research figures are invented."
         : i === 0
-          ? milestones.length
+          ? reviewed
             ? "Roles in bios can change. The achievements above were checked against public sources."
             : "Bio matches can reflect interests or past roles. Each word counts once per bio."
           : m.raised && vc

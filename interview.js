@@ -21,7 +21,9 @@
       if (specific && lead.cue === "investment deals")
         return ask("verify which deals they led and the amounts disclosed for each round");
       if (m.aum)
-        return ask("verify which funds the partners manage, how much each raised and which deals they led");
+        return ask(
+          "verify which funds the partners manage, how much each raised and which deals they led",
+        );
       return ask(
         specific
           ? "check partner roles on firm rosters and verify each fund’s size separately from firm assets under management"
@@ -30,7 +32,8 @@
     }
     if (/\b(?:engineers?|developers?|programmers?|swe|sde)\b/i.test(label)) {
       const robotics =
-        lead?.robotics ?? (!m.protectedCount && section?.words?.some((w) => /^robotics$/i.test(w.label)));
+        lead?.robotics ??
+        (!m.protectedCount && section?.words?.some((w) => /^robotics$/i.test(w.label)));
       const company = lead?.companies?.[0]?.label;
       const employer = m.reviewed
         ? ""
@@ -62,7 +65,9 @@
     if (/\b(?:journalists?|media|reporters?|editors?|broadcasters?)\b/i.test(label))
       return ask("verify newsroom roles, major stories and journalism awards");
     if (/\b(?:actors?|actress(?:es)?|directors?|filmmakers?|film|cinema|producers?)\b/i.test(label))
-      return ask("verify their top credited films, the roles they played, worldwide grosses and awards");
+      return ask(
+        "verify their top credited films, the roles they played, worldwide grosses and awards",
+      );
     if (/\b(?:musicians?|singers?|songwriters?|composers?|bands?)\b/i.test(label))
       return ask(
         "check which hit songs they performed or wrote and verify peak positions on the charts",
@@ -112,7 +117,11 @@
     if (!groups.length && !candidates.length) return result;
 
     for (const group of groups) {
-      if (!m.milestones?.some((d) => d.group === group.label)) result.push(research(group, m));
+      if (
+        !m.milestones?.some((d) => d.group === group.label) &&
+        !m.works?.some((w) => w.group === group.label)
+      )
+        result.push(research(group, m));
     }
     const examples = new Intl.ListFormat("en").format(candidates.slice(0, 2));
     const privacy =

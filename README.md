@@ -22,12 +22,16 @@ Clone and run https://github.com/dravisha/x-follower-wrap-2027 with free Apify c
 2. **Your agent collects the bios.** It handles Apify sign-in or Free signup, checks the remaining balance and estimates the cost. You step in only when a step needs you or the requested collection won’t fit.
 3. **Compare follower profiles.** See your chosen groups and any larger matches, each with a percentage and a finding or research lead. If writers outnumber investors, for example, you can feature engineers, founders and investors, switch to engineers, writers and founders or choose a mix.
 4. **Choose what to investigate.** Answer four or five questions based on the results, fewer for sparse data. For founders, you might compare the top five companies by funding. For musicians, you might look up their biggest chart hits.
-5. **Check the evidence.** Review verified accomplishments for each group and unexpected finds across other industries. Personal names stay private unless you opt in.
+5. **Check the evidence.** Your agent looks for weak claims, missing evidence and repeated statistics before showing the draft. Review verified accomplishments for each group and unexpected finds across other industries. Personal names stay private unless you opt in.
 6. **Review the full infographic in text.** See every heading, chart label, value, caption, logo name and footnote in chat and in a saved text file. The renderer checks the image text against that file. Ask for changes or swap in another verified fact. Once you approve the revised text, the agent creates the infographic, PDF and two X drafts.
 
-<img src="docs/preview.png" width="560" alt="Fictional follower wrap with bio percentages, keywords, company funding, VC assets and team logos">
+<img src="docs/preview.png" width="560" alt="Fictional follower wrap with ranked follower groups, company funding, VC assets and team logos">
 
-This example uses fictional profiles. [Verified highlights](docs/RESEARCH.md) depend on the available evidence. A company mention alone cannot establish employment.
+This example uses fictional profiles. The headline follows the strongest supported story, even when it comes from a smaller group. The audience shares stay in descending order.
+
+A funding table, a filmography and a list of cited papers each have their own layout. With [reviewed credits](docs/WORKS.md), the wrap can show a film’s worldwide gross, a track’s peak on a named chart or a paper’s citation count on a specific date. A professional label in a bio cannot establish those facts.
+
+[Verified highlights](docs/RESEARCH.md) depend on the available evidence. A company mention alone cannot establish employment.
 
 ## Want a stronger draft?
 
@@ -68,4 +72,4 @@ Each new output folder contains `report.pdf` (1–2 pages), `wrap.png` (2048 × 
 
 ## Check the quality
 
-Run `npm run eval` for eight offline scenarios using invented data. You can also [check a saved conversation](docs/DEVELOPMENT.md#evaluate-the-workflow) against the exact comparison and infographic draft. Neither check needs an API key or Apify credits.
+Run `npm run eval` for fourteen offline scenarios using invented data. You can also [check a saved conversation](docs/DEVELOPMENT.md#evaluate-the-workflow) against the exact comparison and infographic draft. Neither check needs an API key or Apify credits.

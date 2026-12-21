@@ -124,7 +124,19 @@ function compose(m, c) {
   }
   const title = (x, y, s, w = 1160) => text(x, y, s, 35, 560, "left", w, black, -0.038);
   const note = (x, y, s, w, align = "left") => text(x, y, s, 24, 440, align, w, muted);
+  const capture = () =>
+    sections.map(({ label, rows }) => ({
+      label,
+      rows: rows.filter((r) => r.length).map((r) => r.join(" · ")),
+    }));
   rect(0, 0, 1280, 1600, white);
+  const Story = typeof module !== "undefined" ? require("./story") : globalThis.WrapStory;
+  const Poster = typeof module !== "undefined" ? require("./poster") : globalThis.WrapPoster;
+  const plan = Story.plan(m);
+  if (plan.headline && m.bottom !== "comparisons" && !m.chosenFinding) {
+    Poster.paint(m, plan, { c, section, row, text, rect, mark, num, percent });
+    return c ? undefined : capture();
+  }
   section("Header");
   const label = m.handle ? "@" + m.handle : "On X";
   const width = text(61, 69, label, 28, 600);
@@ -188,88 +200,10 @@ function compose(m, c) {
   rect(60, 531, 1160, 1.8);
   const n = m.founders.length;
   const feature = m.insights[0];
-  const stories =
-    !n &&
-    !m.aum &&
-    !m.capital &&
-    m.milestones.length &&
-    (m.bottom !== "words" || (m.milestones.length > 1 && m.words.length)) &&
-    m.bottom !== "comparisons";
   const bottom =
     m.bottom ||
-    (m.reviewed
-      ? "teams"
-      : !stories && m.milestones.length
-        ? "milestones"
-        : m.fields.diverse
-          ? "fields"
-          : null);
-  if (stories) {
-    // The first reviewed achievement is the lead. Preserve its exact wording.
-    section("Featured achievements");
-    const [lead, ...others] = m.milestones;
-    const band = others.length === 2 ? 274 : others.length ? 323 : 390;
-    rect(0, 532, 1280, band);
-    text(60, 599, "Among my followers   /   " + lead.field, 29, 500, "left", 1150, "#ddd");
-    const lines = (item, x, y, width, size, color) => {
-      if (!c) {
-        cells.push(item.fact);
-        return;
-      }
-      c.font = "510 " + size + "px Inter, Arial, sans-serif";
-      c.letterSpacing = -size * 0.035 + "px";
-      const sentence = item.fact;
-      let parts = [sentence];
-      if (c.measureText(sentence).width > width) {
-        const cuts = [...sentence.matchAll(/ /g)].map((match) => match.index);
-        if (cuts.length) {
-          const cut = cuts.sort(
-            (a, b) => Math.abs(a - sentence.length / 2) - Math.abs(b - sentence.length / 2),
-          )[0];
-          parts = [sentence.slice(0, cut), sentence.slice(cut + 1)];
-        }
-      }
-      parts.forEach((line, i) =>
-        text(
-          x,
-          y + (i - (parts.length - 1) / 2) * size * 1.12,
-          line,
-          size,
-          510,
-          "left",
-          width,
-          color,
-          -0.035,
-        ),
-      );
-    };
-    lines(lead, 60, 532 + band * 0.62 + 20, 1155, others.length === 2 ? 51 : 58, white);
-    if (others.length) {
-      const height = (1138 - 532 - band) / others.length;
-      others.forEach((item, i) => {
-        row();
-        const top = 532 + band + i * height;
-        if (i) rect(60, top, 1160, 1.3, hair);
-        text(60, top + height / 2 + 10, item.field, 31, 590, "left", 255);
-        lines(item, 344, top + height / 2 + 11, 867, 35, black);
-      });
-    } else {
-      section("Keywords");
-      title(60, 997, "Most common keywords");
-      row();
-      text(
-        60,
-        1068,
-        m.words.map((w) => w.label + "  " + percent(w.count, m.withBio)).join("     ·     ") ||
-          "No recurring keywords in this sample.",
-        32,
-        450,
-        "left",
-        1160,
-      );
-    }
-    rect(60, 1138, 1160, 2);
-  } else {
+    (m.reviewed ? "teams" : m.fields.diverse ? "fields" : m.topics?.length >= 2 ? "topics" : null);
+  {
     section("Left column · keyword chart");
     title(60, 595, "Most common keywords", 532);
     note(
@@ -498,20 +432,20 @@ function compose(m, c) {
       text(x + 40, y, label, 28, 470, "left", 233);
       text(x + 378, y, percent(count, total), 29, 565, "right", 98);
     });
-  } else if (stories && bottom !== "teams" && m.words.length && m.milestones.length > 1) {
-    section("Keyword chart");
-    title(60, 1206, "Most common keywords");
-    note(60, 1251, "Share of nonempty bios containing each word", 1160);
-    const span = 1190 / m.words.length;
-    m.words.forEach(({ label, count }, i) => {
+  } else if (bottom === "topics" && m.topics?.length) {
+    section("Topics");
+    title(60, 1206, "Other topics in their bios");
+    note(60, 1251, "Share of nonempty bios mentioning each topic", 1160);
+    const span = 1190 / m.topics.length;
+    m.topics.forEach(({ label, count }, i) => {
       row();
       const x = 60 + i * span;
       text(x, 1356, percent(count, m.withBio), 52, 525, "left", span - 26, black, -0.045);
       rect(x, 1392, span - 40, 10, "#eee");
-      rect(x, 1392, ((span - 40) * count) / m.words[0].count, 10);
+      rect(x, 1392, ((span - 40) * count) / m.topics[0].count, 10);
       text(x, 1473, label, 30, 490, "left", span - 30);
     });
-  } else if (!stories && bottom === "milestones" && m.milestones.length) {
+  } else if (bottom === "milestones" && m.milestones.length) {
     section("Featured achievements");
     title(60, 1206, "People who follow me");
     note(60, 1252, "Selected roles and accomplishments checked against public sources.", 1160);
@@ -621,11 +555,7 @@ function compose(m, c) {
           ? "X bios and user-supplied public sources. Figures are rounded and may reflect different reporting dates."
           : "Based on nonempty bios. A match can describe a current role, a past role or an interest.");
   text(60, 1575, footer, 20, 410, "left", 1160, muted, -0.01);
-  if (!c)
-    return sections.map(({ label, rows }) => ({
-      label,
-      rows: rows.filter((r) => r.length).map((r) => r.join(" · ")),
-    }));
+  if (!c) return capture();
 }
 
 if (typeof module !== "undefined") module.exports = { paintWrap, infographicDraft };

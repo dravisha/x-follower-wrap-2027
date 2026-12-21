@@ -224,6 +224,12 @@
     // Only reuse reviewed results explicitly linked to the same selected group.
     const milestone = model?.milestones?.find((d) => d.group === label);
     if (milestone) return "Reviewed · " + milestone.fact;
+    const work = model?.works?.find((w) => w.group === label);
+    if (work)
+      return (
+        "Reviewed · " +
+        [work.title, work.context, work.metric, work.asOf].filter(Boolean).join(" · ")
+      );
     const reviewed = model?.insights?.find((d) => d.checked && d.group === label);
     if (reviewed) return reviewed.label + " · At least " + num(reviewed.count) + " verified.";
     // Some verified organizations may belong to people outside this group.

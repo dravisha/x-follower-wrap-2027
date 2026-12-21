@@ -33,11 +33,11 @@ test("local PNG preserves monochrome text and all ten demo marks without a brows
         if (pixels[(y * image.width + x) * 4] < 128) count++;
     return count;
   }
-  assert.ok(ink(80, 140, 1400, 150) > 20000, "title");
+  assert.ok(ink(80, 290, 1270, 360) > 20000, "title");
   assert.ok(ink(80, 2470, 1800, 64) > 1000, "footnote");
   assert.equal(m.logos.length, 10);
   m.logos.forEach(({ label }, i) => {
-    const x = 187 + (i % 5) * 383;
+    const x = 180 + (i % 5) * 382;
     const y = 2056 + Math.floor(i / 5) * 197;
     assert.ok(ink(x, y, 140, 120) > 1000, label);
   });

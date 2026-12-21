@@ -17,6 +17,8 @@ const {
 const { questions } = require("../interview.js");
 const { infographicDraft } = require("../render.js");
 const { inspect } = require("../choice.js");
+const { editorialNotes } = require("./editorial.cjs");
+const { plan } = require("../story");
 const { comparison, imageText, reviewFile } = require("./review.cjs");
 
 // A coding agent may clone this repo mid-chat, before it has loaded the
@@ -62,8 +64,10 @@ async function run() {
       draft: { type: "boolean" },
       omit: { type: "string" },
       preview: { type: "boolean" },
+      editorial: { type: "boolean" },
       final: { type: "boolean" },
       spotlight: { type: "string" },
+      lead: { type: "string" },
       chart: { type: "string" },
       bottom: { type: "string" },
       "word-shares": { type: "boolean" },
@@ -83,12 +87,12 @@ async function run() {
   if (values.help) {
     console.log("Run npm start for the guided conversation in AGENTS.md.");
     console.log(
-      "node scripts/generate.cjs --input FILE [--input FILE] [--handle USER] [--focus GROUPS | --highlights FILE] [--preview | --draft | --final] [--groups selected|top] [--spotlight N] [--omit N,N] [--chart themes|pairs] [--bottom words|comparisons|milestones|teams|fields] [--word-shares] [--review-file FILE.txt] [--renderer auto|browser|local] [--fictional] [--out NEW_FOLDER]\nUse --demo alone for fictional data.",
+      "node scripts/generate.cjs --input FILE [--input FILE] [--handle USER] [--focus GROUPS | --highlights FILE] [--preview | --editorial | --draft | --final] [--groups selected|top] [--lead GROUP] [--spotlight N] [--omit N,N] [--chart themes|pairs] [--bottom words|comparisons|milestones|teams|fields|topics] [--word-shares] [--review-file FILE.txt] [--renderer auto|browser|local] [--fictional] [--out NEW_FOLDER]\nUse --demo alone for fictional data.",
     );
     return;
   }
-  if ([values.preview, values.draft, values.final].filter(Boolean).length > 1)
-    throw Error("Choose --preview, --draft or --final.");
+  if ([values.preview, values.draft, values.final, values.editorial].filter(Boolean).length > 1)
+    throw Error("Choose one of --preview, --editorial, --draft or --final.");
   if (values.renderer !== undefined && !["auto", "browser", "local"].includes(values.renderer))
     throw Error("Choose --renderer auto, browser or local.");
   if (values["review-file"] !== undefined && !values["review-file"].endsWith(".txt"))
@@ -132,7 +136,8 @@ async function run() {
     highlights,
   };
   let m = build(data, options);
-  const preview = values.preview || (!values.demo && !values.final && !values.draft);
+  const preview =
+    values.preview || (!values.demo && !values.final && !values.draft && !values.editorial);
   if (preview || highlights?.focus || values.groups) {
     let choice = inspect(data, highlights?.focus, m);
     if (values.groups === "selected" && !choice.selected.length)
@@ -140,7 +145,7 @@ async function run() {
     if (values.groups === "top" && (!choice.selected.length || choice.different)) {
       if (!choice.topFocus.length)
         throw Error("No matching roles. Choose specific groups in --highlights.");
-      if (m.raised || m.aum || m.reviewed || m.milestones.length)
+      if (m.raised || m.aum || m.reviewed || m.milestones.length || m.works.length)
         console.warn(
           "Switched groups. Separate achievement, financial and team research is omitted. Review it against the new lineup before adding it back.",
         );
@@ -245,11 +250,16 @@ async function run() {
   }
   customize(m, {
     spotlight: values.spotlight,
+    lead: values.lead,
     omit: values.omit,
     chart: values.chart,
     bottom: values.bottom,
     wordShare: values["word-shares"],
   });
+  if (values.editorial) {
+    console.log(editorialNotes(m));
+    return;
+  }
   if (values.draft) {
     console.log("Full infographic text preview · no image has been generated");
     const sections = infographicDraft(m);
@@ -263,8 +273,17 @@ async function run() {
         "Paste the whole block above in chat, including all chart rows and the footnote. Link this copy and keep the same --review-file with --final after approval:",
         file,
       );
+    console.log(editorialNotes(m));
     const alternatives = [];
-    const onImage = (s) => sections.some(({ rows }) => rows.some((row) => row.startsWith(s)));
+    const storyline = plan(m);
+    if (!storyline.collection && !m.chosenFinding && m.bottom !== "comparisons") {
+      for (const item of storyline.rest.filter((r) => r.group).slice(0, 2)) {
+        if (!storyline.ordered.some((r) => r.group === item.group && r !== item)) {
+          alternatives.push("Lead with " + item.group + " · " + item.fact);
+        }
+      }
+    }
+    const onImage = (s) => sections.some(({ rows }) => rows.some((row) => row.includes(s)));
     if (m.raisedTen && !onImage(m.raisedTen))
       alternatives.push(
         "The ten highest-funded companies checked raised " + m.raisedTen + " combined.",
@@ -278,6 +297,7 @@ async function run() {
     if (
       m.reviewed &&
       m.logos.length > 2 &&
+      !sections.some((section) => section.label === "Team logos") &&
       !onImage("Teams in my audience") &&
       !onImage("Ten tech teams")
     )
@@ -315,7 +335,19 @@ async function run() {
           num(m.fields.total) +
           " bios with a recognized role",
       );
-    if (m.words.length && !onImage("Most common keywords"))
+    if (
+      m.topics.length >= 2 &&
+      !onImage("Other interests in their bios") &&
+      !onImage("Other topics in their bios")
+    )
+      alternatives.push(
+        "Other topics · " +
+          m.topics
+            .slice(0, 3)
+            .map((t) => t.label + " " + percent(t.count, m.withBio))
+            .join(" · "),
+      );
+    if (!storyline.headline && m.words.length && !onImage("Most common keywords"))
       alternatives.push(
         "Top terms · " +
           m.words
@@ -323,7 +355,7 @@ async function run() {
             .map((w) => w.label + " " + percent(w.count, m.withBio))
             .join(" · "),
       );
-    if (m.overlaps[0]?.count >= 5 && !onImage("Topics that appear together"))
+    if (!storyline.headline && m.overlaps[0]?.count >= 5 && !onImage("Topics that appear together"))
       alternatives.push(
         "Shared topics · " +
           m.overlaps
@@ -332,7 +364,12 @@ async function run() {
             .map((p) => p.label + " (" + num(p.count) + ")")
             .join(" · "),
       );
-    if (m.report.themes.length && m.focus && !onImage("Topics across all bios"))
+    if (
+      !storyline.headline &&
+      m.report.themes.length &&
+      m.focus &&
+      !onImage("Topics across all bios")
+    )
       alternatives.push(
         "Broader themes · " +
           m.report.themes

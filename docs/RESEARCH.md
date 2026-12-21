@@ -125,6 +125,22 @@ A pie chart can show **different fields** in the same audience. It counts each c
 
 The field chart appears automatically when at least 60 bios and 20% of the bios classify, four fields each cover at least five bios and 5% of classified bios, and no slice exceeds two thirds. Reviewed teams and achievements take priority. Use `--bottom fields` to choose this panel explicitly. Review field definitions and scope before sharing. Match language describes bio text, not a verified career history.
 
+## Find a story worth sharing
+
+A high share of engineers can start a search for shipped tools or recognizable teams. For other groups, add [films, songs and papers](WORKS.md) after confirming their credits. An agent can research candidates with access to public sources. The offline script never fetches a source or checks whether a claim is true.
+
+Run the private check on your reviewed highlights before making a draft.
+
+```sh
+node scripts/generate.cjs --input private/followers.json --highlights private/highlights.json --groups selected --editorial
+```
+
+The check looks for empty groups, repeated facts, broad superlatives, word-frequency comparisons and generic claims. Each warning suggests a direction for further research. Compare the proposed headline with another supported result. Remove or replace weak claims and repeat the check. If a group has no confirmed result, keep that limitation clear. The same notes appear outside the draft in the terminal and in the offline review panel. They stay out of the PNG and PDF.
+
+The layout follows the evidence. Funding and assets stay separate. A collection of films, singles or publications can form a dedicated list. A mix of unrelated fields can feature one accomplishment per group. The selected groups stay in order by share, even when a smaller group has the most interesting story. If the evidence only supports a bio summary, the wrap can still show that summary.
+
+The topic chart uses a fixed English vocabulary in [topics.js](../topics.js). It excludes the chosen role terms and topics already covered by the achievements. Each subject needs at least three public matches and a share of at least 0.5% of nonempty bios. A bio counts once per subject. Mentions indicate what people wrote in their bios.
+
 ## Review and render
 
 Here is a complete example for someone who wants to keep Writers, Designers and Educators from the supplied creative example. Run the commands separately. Stop after the preview to choose the groups, then stop after the draft to approve the entire infographic in text.
@@ -143,6 +159,8 @@ node scripts/generate.cjs --input private/followers.json --highlights examples/c
 
 | Option | What it controls |
 | --- | --- |
+| `--lead "Writers"` | Lead with a reviewed work or achievement for this selected group. Keep the same choice for the approved export. |
+| `--bottom topics` | Show other recurring subjects when at least two pass the filters. |
 | `--spotlight 2` | Promote a numbered finding from the current preview, using one of the available numbers from 1 to 5. |
 | `--omit 1,3` | Drop numbered highlights. Use the original preview numbers and keep the spotlight out of this list. |
 | `--chart themes` or `--chart pairs` | Show broad topics or themes appearing together when available. A verified founder ranking takes precedence. |

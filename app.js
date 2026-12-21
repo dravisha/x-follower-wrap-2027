@@ -22,7 +22,7 @@
       " nonempty bios. Groups can overlap. Match terms are examples.";
     el("review-note").hidden = !(
       choice.different &&
-      (model.reviewed || model.aum || model.raised || model.milestones.length)
+      (model.reviewed || model.aum || model.raised || model.milestones.length || model.works.length)
     );
     el("notice").textContent = "Compare the findings, then choose which profiles to feature.";
     const option = (id, heading, groups) => {
@@ -94,7 +94,17 @@
       for (const [v, t] of answers) elText("option", t, picker).value = v;
       return picker;
     }
-    const choices = model.insights.slice(0, 5);
+    const story = WrapStory.plan(model);
+    const headlineGroups = [...new Set(story.ordered.map((r) => r.group).filter(Boolean))];
+    const headlineChoice =
+      !story.collection &&
+      (headlineGroups.length > 1 || (headlineGroups.length && (model.raised || model.aum)))
+        ? select("Which story should lead?", [
+            ["", "Suggested headline"],
+            ...headlineGroups.map((group) => [group, group]),
+          ])
+        : null;
+    const choices = story.headline ? [] : model.insights.slice(0, 5);
     const switches = [];
     if (choices.length) {
       elText("h3", "Which findings should stay?");
@@ -129,11 +139,7 @@
         : null;
     const hasPairs = model.overlaps[0]?.count >= 2;
     const chart =
-      !model.milestones.length &&
-      !model.raised &&
-      model.focus &&
-      hasPairs &&
-      model.report.themes.length
+      !story.headline && model.focus && hasPairs && model.report.themes.length
         ? select("What else should the chart show?", [
             ["pairs", "Shared topics like " + model.overlaps[0].label],
             ["themes", "Broad themes like " + model.report.themes[0].label],
@@ -143,16 +149,28 @@
     if (model.reviewed) formats.push(["teams", "Reviewed teams · " + model.logos.length]);
     if (model.milestones.length && (model.raised || model.aum || model.reviewed))
       formats.push(["milestones", model.milestones.map((x) => x.field).join(" · ")]);
+    if (model.topics.length >= 2) formats.push(["topics", "Other topics in follower bios"]);
     if (model.fields.diverse)
       formats.push(["fields", "Field breakdown · " + WrapModel.num(model.fields.total) + " bios"]);
     const minComparisons = model.raised && (model.aum || model.capital) ? 1 : 2;
-    if (model.insights.length >= minComparisons) formats.push(["comparisons", "Group comparisons"]);
-    if (!model.milestones.length && model.focus?.sections.some((s) => s.words.length))
+    if (!story.headline && model.insights.length >= minComparisons)
+      formats.push(["comparisons", "Group comparisons"]);
+    if (
+      story.headline &&
+      model.milestones.length > 1 &&
+      !model.raised &&
+      !model.aum &&
+      model.words.length
+    )
+      formats.push(["words", "All common keywords"]);
+    else if (!story.headline && model.focus?.sections.some((s) => s.words.length))
       formats.push(["words", "Other words by group"]);
     const bottom =
-      formats.length > 1 ? select("Which section should close the graphic?", formats) : null;
+      formats.length && !story.collection
+        ? select("Which section should close the graphic?", [["", "Recommended"], ...formats])
+        : null;
     const shares =
-      !model.milestones.length && model.words.length
+      !story.headline && model.words.length
         ? select("How should I show the top terms?", [
             [
               "counts",
@@ -164,6 +182,18 @@
             ],
           ])
         : null;
+    const checks = WrapEditorial.review(model);
+    if (checks.issues.length) {
+      const privateReview = elText("details", "");
+      elText("summary", "Editorial checks · " + checks.issues.length + " to review", privateReview);
+      for (const issue of checks.issues)
+        elText(
+          "p",
+          [issue.group, issue.message, issue.action].filter(Boolean).join("  "),
+          privateReview,
+        );
+      privateReview.open = true;
+    }
     const quality = elText("details", "");
     elText("summary", "Want a stronger draft?", quality);
     elText("p", WrapModel.qualityAdvice(model), quality);
@@ -195,7 +225,7 @@
         for (const opt of bottom.options) {
           if (opt.value === "comparisons")
             opt.disabled = model.insights.length - removed.length < minComparisons;
-          if (opt.value === "words")
+          if (opt.value === "words" && !story.headline)
             opt.disabled = !model.focus?.sections.some((s) =>
               s.words.some(
                 (w) =>
@@ -211,6 +241,7 @@
           bottom.selectedIndex = Array.from(bottom.options).findIndex((opt) => !opt.disabled);
       }
       return {
+        lead: headlineChoice?.value || undefined,
         spotlight: lead?.value || undefined,
         omit: removed.join(",") || undefined,
         chart: chart?.value,
