@@ -4,7 +4,7 @@ Start with a question rather than a fixed set of professions. A writer might ask
 
 ## Choose groups and details
 
-The browser’s **Profiles to explore** field accepts one to three comma-separated groups. Familiar group names like “Writers” have built-in synonyms in [focus.js](../focus.js). Other labels match that exact word or phrase. For more control, copy [the creative example](../examples/creative.json) to `private/highlights.json` and change the words. Leave the browser’s profile field empty when the file supplies groups.
+The browser’s **Follower groups to feature** field accepts one to three comma-separated groups. Familiar group names like “Writers” have built-in synonyms in [focus.js](../focus.js). Other labels match that exact word or phrase. For more control, copy [the creative example](../examples/creative.json) to `private/highlights.json` and change the words. Leave the browser’s group field empty when the file supplies groups.
 
 ```json
 {

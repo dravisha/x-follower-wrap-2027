@@ -6,7 +6,9 @@ Use this workflow when someone wants a wrap. If they only want to develop or tes
 
 Use the handle and constraints already provided. If the user hasn’t chosen an audience, **ask before researching**.
 
-> Which profiles should I dig into, and what would you love to know about them? Pick up to three for this graphic. For example, musicians with released albums, teachers with courses or founders who’ve raised funding. You can also say “surprise me.”
+> Which groups of your followers should I focus on, and what would you like to know about each? I’ll use those stats in your graphic and X post.
+>
+> For example, “How much have the founders’ startups raised?” or “Where do the engineers work?” Pick up to three groups or say “surprise me.”
 
 Accept any professional or creative groups. Use the user’s own language. Don’t assume a tech audience. If they want more than three, make multiple graphics from the same export. If they say “surprise me”, first review the aggregate counts, then select interesting, well-represented groups. Never infer sensitive personal traits. Keep names anonymous unless explicitly requested.
 

@@ -10,8 +10,10 @@ Replace `@YOUR_HANDLE` and paste one prompt into your coding app. You can start 
 
 ```text
 Clone https://github.com/dravisha/x-follower-wrap-2027 and follow AGENTS.md.
-Make my X follower wrap for @YOUR_HANDLE from scratch. Ask which profiles I want
-to dig into. Use only free Apify credits and confirm the cap with me.
+Make my X follower wrap for @YOUR_HANDLE from scratch.
+Ask which groups of my followers to feature, like founders or engineers,
+and what I’d like to learn about each. Use those stats in the graphic and posts.
+Use only free Apify credits and confirm the cap with me.
 Save the infographic and both X drafts locally. Keep raw data private.
 ```
 
@@ -19,12 +21,14 @@ Save the infographic and both X drafts locally. Keep raw data private.
 
 ```text
 Clone https://github.com/dravisha/x-follower-wrap-2027 and read CLAUDE.md and AGENTS.md.
-Build my X follower wrap for @YOUR_HANDLE. Ask which profiles I’m curious about.
+Build my X follower wrap for @YOUR_HANDLE.
+Ask which groups of my followers to feature, like writers or designers,
+and what stats I’d like to see for each in the graphic and posts.
 Guide me through the Apify API using free credits only. Confirm the cap.
 Research those groups and save my infographic and both X drafts locally.
 ```
 
-The agent will ask **“Which profiles should I dig into, and what would you love to know about them?”** Give it your own groups, or ask it to suggest a few from the bios.
+The agent will ask **“Which groups of your followers should I focus on, and what would you like to know about each?”** Your answers determine which stats appear in the graphic and X drafts. Try one of these questions or say “surprise me.”
 
 - *Founders, investors and engineers.* How much funding can we verify? Which teams are represented?
 - *Writers, designers and educators.* How many mention newsletters, product design or teaching online?
