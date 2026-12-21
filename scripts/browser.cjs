@@ -12,7 +12,7 @@ async function launch() {
     }
   }
   throw Error(
-    "Install Chrome or Edge, or run npx playwright-core install chromium. You can also open index.html directly.",
+    "Could not start Chrome, Edge or Chromium. Retry with --renderer local to render without a browser.",
   );
 }
 

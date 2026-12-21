@@ -134,7 +134,7 @@ node scripts/generate.cjs --input private/followers.json --highlights examples/c
 ```
 
 ```sh
-node scripts/generate.cjs --input private/followers.json --highlights examples/creative.json --groups selected --draft
+node scripts/generate.cjs --input private/followers.json --highlights examples/creative.json --groups selected --draft --review-file private/infographic.txt
 ```
 
 **Review the full infographic in text.** The draft uses the same layout choices as the image. Read from the header through the footnote, including every chart value, table row, headline figure and logo name. Bracketed headings explain the layout. The private notes below the footnote and any alternate facts are outside the graphic. This step creates no image, PDF or post.
@@ -146,15 +146,17 @@ node scripts/generate.cjs --input private/followers.json --highlights examples/c
 | `--spotlight 2` | Promote a numbered finding from the current preview, using one of the available numbers from 1 to 5. |
 | `--omit 1,3` | Drop numbered highlights. Use the original preview numbers and keep the spotlight out of this list. |
 | `--chart themes` or `--chart pairs` | Show broad topics or themes appearing together when available. A verified founder ranking takes precedence. |
-| `--bottom words` or `--bottom comparisons` | Prefer group keywords or additional supported comparisons when available. Explicit choices replace the default closing section. |
+| `--bottom words` or `--bottom comparisons` | Prefer keywords or additional supported comparisons. With two or three featured achievements, the keyword option keeps the stories and puts common keywords below them. |
 | `--bottom milestones` or `--bottom teams` | Choose between verified achievements and reviewed team logos when both are available. |
 | `--bottom fields` | Use a pie of mutually exclusive roles instead of the other closing sections. |
 | `--word-shares` | Show the share of nonempty bios containing each word in the keyword chart. |
 
+By default, preview and draft print to the terminal only. Adding `--review-file private/comparison.txt` to `--preview` saves just the audience comparison. Adding `--review-file private/infographic.txt` to `--draft` saves just the complete graphic text. Show this full text in chat and link the file. Choose a fresh filename for changes. Use the approved file with `--final` to block an export if any displayed text changed. For exports directly under `private/`, the CLI also checks `private/infographic.txt` if it exists and no other file was specified. Use an explicit path for a different revision. The file check compares text only. The person reviewing the draft decides whether to approve.
+
 Rerun the preview if the groups or evidence change, since the numbered findings can change too. Show the complete revised draft after each edit. When the infographic text is approved, carry the same options into `--final` and choose a fresh folder.
 
 ```sh
-node scripts/generate.cjs --input private/followers.json --highlights examples/creative.json --groups selected --final --out private/final
+node scripts/generate.cjs --input private/followers.json --highlights examples/creative.json --groups selected --final --review-file private/infographic.txt --out private/final
 ```
 
 Review `wrap.png` and `report.pdf` against the source notes. Expect one PDF page, with a second only for substantial reviewed research. Check that the short and long X drafts use the correct groups, comparisons and totals before sharing.

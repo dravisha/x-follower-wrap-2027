@@ -23,7 +23,7 @@ Clone and run https://github.com/dravisha/x-follower-wrap-2027 with free Apify c
 3. **Compare follower profiles.** See your chosen groups and any larger matches, each with a percentage and a finding or research lead. If writers outnumber investors, for example, you can feature engineers, founders and investors, switch to engineers, writers and founders or choose a mix.
 4. **Choose what to investigate.** Answer four or five questions based on the results, fewer for sparse data. For founders, you might compare the top five companies by funding. For musicians, you might look up their biggest chart hits.
 5. **Check the evidence.** Review verified accomplishments for each group and unexpected finds across other industries. Personal names stay private unless you opt in.
-6. **Review the full infographic in text.** Read every heading, chart label, value, caption, logo name and footnote before the image is made. Ask for changes or swap in another verified fact. Once you approve the revised text, the agent creates the infographic, PDF and two X drafts.
+6. **Review the full infographic in text.** See every heading, chart label, value, caption, logo name and footnote in chat and in a saved text file. The renderer checks the image text against that file. Ask for changes or swap in another verified fact. Once you approve the revised text, the agent creates the infographic, PDF and two X drafts.
 
 <img src="docs/preview.png" width="560" alt="Fictional follower wrap with bio percentages, keywords, company funding, VC assets and team logos">
 
@@ -55,13 +55,17 @@ The browser works offline without installation. Codex and Claude Code provide th
 
 ### On the command line
 
-Use Node.js 20+ and Chrome or Edge. Python 3.10+ is needed for collection. Run from the project folder.
+Use Node.js 20+. A browser is optional for CLI exports. Python 3.10+ is needed for collection. Run from the project folder.
 
 ```sh
 npm ci --ignore-scripts
 node scripts/generate.cjs --input private/followers.json --handle YOUR_HANDLE --focus "Engineers, Founders, Investors" --preview
 ```
 
-For a fictional example only, run `npm run demo`. It needs no token. Real data defaults to a preview that writes no files. After choosing your groups, follow the [draft and final commands](docs/RESEARCH.md#review-and-render). If you don’t have Chrome or Edge, run `npx playwright-core install chromium`.
+For a fictional example only, run `npm run demo`. It needs no token. Real data defaults to a preview that writes no files. After choosing your groups, follow the [draft and final commands](docs/RESEARCH.md#review-and-render). The CLI uses a local renderer when a browser cannot start. Pass `--renderer local` to skip the browser entirely. For labels outside the bundled Latin font, use Chrome or Edge with a compatible font.
 
 Each new output folder contains `report.pdf` (1–2 pages), `wrap.png` (2048 × 2560), `post.txt`, `post-long.txt` and `summary.json`. Keep exports, research and results under `private/`. Nothing gets posted. See [how the counts work](docs/RESEARCH.md#how-the-counts-work) and [tests and asset credits](docs/DEVELOPMENT.md).
+
+## Check the quality
+
+Run `npm run eval` for eight offline scenarios using invented data. You can also [check a saved conversation](docs/DEVELOPMENT.md#evaluate-the-workflow) against the exact comparison and infographic draft. Neither check needs an API key or Apify credits.

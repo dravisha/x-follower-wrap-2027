@@ -1,12 +1,10 @@
-// Print only the aggregate model. The browser and the local CLI use the same sheets.
-globalThis.WrapReport = (() => {
-  const { num, percent } = WrapModel;
+// Build the same sheets from the aggregate model for browser print and offline PDF.
+(function () {
+  const { num, percent } = typeof module !== "undefined" ? require("./model") : WrapModel;
 
-  function add(parent, tag, text, cls) {
-    const el = document.createElement(tag);
-    if (cls) el.className = cls;
-    if (text != null) el.textContent = text;
-    parent.append(el);
+  function add(parent, tag, text, className = "") {
+    const el = { tag, text, className, children: [] };
+    parent.children.push(el);
     return el;
   }
   const box = (p, cls) => add(p, "div", null, cls);
@@ -88,7 +86,6 @@ globalThis.WrapReport = (() => {
         const bar = add(row, "progress");
         bar.max = words[0].count;
         bar.value = item.count;
-        bar.setAttribute("aria-hidden", "true");
         add(row, "span", num(item.count));
         add(row, "span", percent(item.count, m.withBio));
       }
@@ -105,9 +102,7 @@ globalThis.WrapReport = (() => {
     }
   }
 
-  function teamMark(parent, item) {
-    const mark = globalThis.WrapMarks?.[item.key];
-    if (!mark) return;
+  function teamMark(parent, mark) {
     const ns = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(ns, "svg");
     const [x, y, right, bottom] = mark.bounds;
@@ -212,7 +207,7 @@ globalThis.WrapReport = (() => {
         const grid = box(team, "marks");
         for (const item of m.logos) {
           const label = box(grid, "brand");
-          teamMark(label, item);
+          label.mark = globalThis.WrapMarks?.[item.key];
           add(label, "span", item.label);
         }
       } else add(team, "p", m.logos.map((t) => t.label).join("   ·   "), "names");
@@ -232,13 +227,10 @@ globalThis.WrapReport = (() => {
     }
   }
 
-  function render(m) {
-    const root = document.getElementById("wrap-report");
-    root.replaceChildren();
+  function sheets(m) {
     const pages = [];
     const page = (title) => {
-      const p = add(root, "article", null, "sheet");
-      pages.push(p);
+      const p = add({ children: pages }, "article", null, "sheet");
       const header = add(p, "header");
       add(header, "span", (m.handle ? "@" + m.handle + "   /   " : "") + "X Follower Wrap");
       add(header, "span", m.demo ? "Fictional demo" : m.date);
@@ -287,7 +279,7 @@ globalThis.WrapReport = (() => {
       const details = separate
         ? page(vc ? "Companies and capital" : "Companies in my audience")
         : p;
-      if (separate) details.classList.add("research");
+      if (separate) details.className += " research";
       research(details, m, separate);
     }
     pages.forEach((sheet, i) => {
@@ -308,6 +300,24 @@ globalThis.WrapReport = (() => {
         String(i + 1).padStart(2, "0") + " / " + String(pages.length).padStart(2, "0"),
       );
     });
+    return pages;
+  }
+
+  function render(m) {
+    function element(node) {
+      const el = document.createElement(node.tag);
+      if (node.className) el.className = node.className;
+      if (node.text != null) el.textContent = node.text;
+      if (node.mark) teamMark(el, node.mark);
+      if (node.tag === "progress") {
+        el.max = node.max;
+        el.value = node.value;
+        el.setAttribute("aria-hidden", "true");
+      }
+      el.append(...node.children.map(element));
+      return el;
+    }
+    document.getElementById("wrap-report").replaceChildren(...sheets(m).map(element));
   }
 
   function checkLayout() {
@@ -328,6 +338,9 @@ globalThis.WrapReport = (() => {
       if (exceeds()) throw Error("Report page too large. Shorten long detail labels and retry.");
     }
   }
-  window.addEventListener("beforeprint", checkLayout);
-  return { render, checkLayout };
+  if (typeof module !== "undefined") module.exports = { sheets };
+  else {
+    window.addEventListener("beforeprint", checkLayout);
+    globalThis.WrapReport = { render, checkLayout };
+  }
 })();

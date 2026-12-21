@@ -24,7 +24,7 @@ test("lineup choice comes first and leaves space for every role and a public-nam
     ...scan(
       [
         [30, "engineer AI"],
-        [25, "writer"],
+        [25, "writer with bylines"],
         [20, "founder"],
         [15, "student"],
         [10, "exploring"],
@@ -41,7 +41,7 @@ test("lineup choice comes first and leaves space for every role and a public-nam
   assert.match(prompts[1], /Engineers.*verify current employers.*team logos.*helped build/);
   assert.match(prompts[2], /Founders.*all distinct companies.*top five or ten.*industr/);
   assert.match(prompts[3], /Students.*fields of study.*competition wins/);
-  assert.match(prompts[4], /other fields.*anonymous by default.*verified public names/);
+  assert.match(prompts[4], /bylines.*other fields.*anonymous by default.*verified public names/);
   assert.ok(prompts.every((s) => s.endsWith("?") && !s.includes("\n")));
   assert.doesNotMatch(prompts.join(" "), /HiddenAlias|%|exploring|token|bios matched/i);
 });
@@ -59,13 +59,12 @@ test("creative audiences get concrete credit checks instead of topic frequencies
       "Educators, Designers, Writers",
     ),
   );
-  assert.equal(prompts.length, 5);
+  assert.equal(prompts.length, 4);
   assert.match(prompts[0], /Writers.*books.*literary prizes.*bylines/);
   assert.match(prompts[1], /Designers.*award-winning projects.*studio/);
   assert.match(prompts[2], /Educators.*courses.*teaching awards/);
-  assert.match(prompts[3], /notable followers across industries.*sports.*film/);
-  assert.match(prompts[4], /anonymous by default.*verified public names/);
-  assert.doesNotMatch(prompts.join(" "), /largest groups|funding|team logos|%/);
+  assert.match(prompts[3], /anonymous by default.*verified public names/);
+  assert.doesNotMatch(prompts.join(" "), /largest groups|funding|team logos|sports|film|%/);
 });
 
 test("actors, musicians and athletes have distinct ways to verify public accomplishments", () => {
@@ -94,8 +93,8 @@ test("actors, musicians and athletes have distinct ways to verify public accompl
   assert.match(prompts[0], /Actors.*verify.*top credited films.*roles.*awards/);
   assert.match(prompts[1], /Musicians.*hit songs.*performed or wrote.*peak positions.*charts/);
   assert.match(prompts[2], /Athletes.*official records.*championship.*national team/);
-  assert.match(prompts[3], /journalism awards/);
-  assert.doesNotMatch(prompts[3], /sports|TV credits|recordings/);
+  assert.match(prompts[3], /anonymous by default/);
+  assert.doesNotMatch(prompts[3], /journalism|sports|TV credits|recordings/);
   assert.doesNotMatch(prompts.join(" "), /%|followers won|followers starred/);
 });
 
@@ -106,13 +105,14 @@ test("research questions use familiar signals without echoing profile data or AI
         [20, "engineer AI robotics"],
         [40, "engineer"],
         [8, "AI music"],
+        [1, "Musician. Released a single."],
         [32, "Confidential PrivateWord"],
       ],
       "Engineers",
     ),
   );
   assert.match(prompts[0], /robotics projects/);
-  assert.match(prompts[1], /chart-topping recordings/);
+  assert.match(prompts[1], /recording or songwriting credits/);
   assert.doesNotMatch(prompts.join(" "), /%|times more|AI|Confidential|PrivateWord|HiddenAlias/);
 });
 
@@ -166,4 +166,54 @@ test("narrowing a definition is explicit and sparse input produces no filler", (
   );
   assert.match(prompts[0], /Students.*specific skill/);
   assert.deepEqual(questions(...scan([[1, "A quiet walk"]])), []);
+});
+
+test("the interview checks public evidence, skips reviewed work and avoids protected signals", () => {
+  const rows = [
+    { bio: "Engineer. Open-source maintainer. Using NVIDIA tools." },
+    { bio: "Writer with a newsletter" },
+    { bio: "Teacher. Published a course" },
+    { bio: "Actor with film credits", protected: true },
+    { bio: "Engineer working on robotics", protected: true },
+    { bio: "Artist. Solo exhibition in HiddenPlace" },
+  ];
+  const data = analyze([JSON.stringify(rows.map((row, i) => ({ handle: "hidden_" + i, ...row })))]);
+  const focus = simple("Engineers, Writers, Educators");
+  const model = build(data, { highlights: { focus } });
+  const choice = inspect(data, focus, model);
+  const prompts = questions(model, { ...choice, decided: true });
+  assert.match(prompts[0], /current roles at NVIDIA.*open-source.*repositories/);
+  assert.match(prompts[1], /newsletter bylines.*archives/);
+  assert.match(prompts[2], /course titles and instructor credits/);
+  assert.match(prompts[3], /exhibitions.*anonymous by default/);
+  assert.doesNotMatch(prompts.join(" "), /HiddenPlace|film|acting|robotics/);
+  const reviewed = questions({ ...model, milestones: [{ group: "Writers" }] }, choice);
+  assert.doesNotMatch(reviewed.join(" "), /Writers|newsletter/);
+});
+
+test("browser questions only suggest fields with distinct roles in the model", () => {
+  const [model] = scan(
+    [
+      [3, "Engineer designing film equipment"],
+      [2, "Songwriter"],
+    ],
+    "Engineers",
+  );
+  const prompts = questions(model, { selected: model.focus.sections, top: [] });
+  assert.match(prompts[1], /recording credits/);
+  assert.doesNotMatch(prompts.join(" "), /sports|film|TV credits|competition results/);
+});
+
+test("a second role on the same profile cannot repeat a credit as an outside lead", () => {
+  const [model, choice] = scan(
+    [
+      [2, "Teacher"],
+      [1, "Lecturer and course creator"],
+      [1, "Video creator"],
+    ],
+    "Educators",
+  );
+  const prompts = questions(model, choice);
+  assert.match(prompts[0], /course titles/);
+  assert.doesNotMatch(prompts.join(" "), /other fields/);
 });

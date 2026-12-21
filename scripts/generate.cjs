@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // No network connections or X credentials needed. The browser gets only a summary.
 const path = require("node:path");
-const { pathToFileURL } = require("node:url");
 const fs = require("node:fs");
 const { parseArgs } = require("node:util");
 const { analyze } = require("../analysis.js");
@@ -18,7 +17,7 @@ const {
 const { questions } = require("../interview.js");
 const { infographicDraft } = require("../render.js");
 const { inspect } = require("../choice.js");
-const { launch } = require("./browser.cjs");
+const { comparison, imageText, reviewFile } = require("./review.cjs");
 
 // A coding agent may clone this repo mid-chat, before it has loaded the
 // project instructions. Keep startup local and return control to that chat.
@@ -69,6 +68,9 @@ async function run() {
       bottom: { type: "string" },
       "word-shares": { type: "boolean" },
       demo: { type: "boolean" },
+      fictional: { type: "boolean" },
+      "review-file": { type: "string" },
+      renderer: { type: "string" },
       help: { type: "boolean" },
     },
   });
@@ -81,12 +83,16 @@ async function run() {
   if (values.help) {
     console.log("Run npm start for the guided conversation in AGENTS.md.");
     console.log(
-      "node scripts/generate.cjs --input FILE [--input FILE] [--handle USER] [--focus GROUPS | --highlights FILE] [--preview | --draft | --final] [--groups selected|top] [--spotlight N] [--omit N,N] [--chart themes|pairs] [--bottom words|comparisons|milestones|teams|fields] [--word-shares] [--out NEW_FOLDER]\nUse --demo alone for fictional data.",
+      "node scripts/generate.cjs --input FILE [--input FILE] [--handle USER] [--focus GROUPS | --highlights FILE] [--preview | --draft | --final] [--groups selected|top] [--spotlight N] [--omit N,N] [--chart themes|pairs] [--bottom words|comparisons|milestones|teams|fields] [--word-shares] [--review-file FILE.txt] [--renderer auto|browser|local] [--fictional] [--out NEW_FOLDER]\nUse --demo alone for fictional data.",
     );
     return;
   }
   if ([values.preview, values.draft, values.final].filter(Boolean).length > 1)
     throw Error("Choose --preview, --draft or --final.");
+  if (values.renderer !== undefined && !["auto", "browser", "local"].includes(values.renderer))
+    throw Error("Choose --renderer auto, browser or local.");
+  if (values["review-file"] !== undefined && !values["review-file"].endsWith(".txt"))
+    throw Error("Use a .txt path for --review-file.");
   if (values.focus !== undefined && values.highlights)
     throw Error("Use --focus or --highlights, not both.");
   if (values.groups !== undefined && !["selected", "top"].includes(values.groups))
@@ -120,7 +126,11 @@ async function run() {
   if (values.focus !== undefined && !/^surprise me[!.]?$/i.test(values.focus.trim()))
     highlights = { focus: require("../focus").simple(values.focus) };
   const data = analyze(input);
-  const options = { demo: values.demo, handle: values.handle, highlights };
+  const options = {
+    demo: Boolean(values.demo || values.fictional),
+    handle: values.handle,
+    highlights,
+  };
   let m = build(data, options);
   const preview = values.preview || (!values.demo && !values.final && !values.draft);
   if (preview || highlights?.focus || values.groups) {
@@ -139,44 +149,44 @@ async function run() {
     }
     const pending = choice.required && !values.groups;
     if (preview || pending) {
-      console.log(
-        num(m.total) +
-          " profiles · " +
-          num(m.withBio) +
-          " nonempty bios · " +
-          num(m.duplicates) +
-          " duplicates · " +
-          num(m.skipped) +
-          " skipped",
-      );
-      const show = (name, entries) => {
-        if (!entries.length) return;
-        console.log(name);
-        for (const g of entries)
-          console.log(
-            "  " +
-              g.label +
-              "  " +
-              percent(g.count, m.withBio) +
-              "  (" +
-              num(g.count) +
-              ")  " +
-              g.definition +
-              "\n    " +
-              g.insight,
-          );
-      };
-      show("Follower profile groups you chose", choice.selected);
-      if (pending && choice.different)
-        show(
-          "Other follower profiles that ranked higher",
-          choice.top.filter((g) => !choice.selected.includes(g)),
+      const text = comparison(m, choice, pending);
+      const file = preview && values["review-file"];
+      if (file) {
+        reviewFile(file, text);
+        console.log(
+          "Paste this entire comparison in chat in one fenced block. Preserve every finding and percentage. Saved to",
+          file,
         );
-      else if (!choice.selected.length) show("Largest follower profile groups found", choice.top);
-      if (pending && choice.reason) console.log(choice.reason);
-      console.log("Shares use nonempty bios. Groups can overlap. Matches reflect bio wording.");
+      }
+      if (file && pending) {
+        console.log(
+          "WAIT for a reply. The initial focus is not a decision on these new results. End this turn with the question below.",
+        );
+        console.log(text);
+        return;
+      }
+      const prompts = pending
+        ? []
+        : questions(m, { ...choice, required: false, decided: Boolean(values.groups) });
+      if (file) {
+        console.log("\n```text\n" + text + "```");
+        if (prompts.length) {
+          console.log("\nChoose what to investigate · skip anything already answered");
+          prompts.forEach((q, i) => console.log(i + 1 + ". " + q));
+        }
+        return;
+      }
+      console.log(text);
+      const groups = new Set([
+        ...choice.selected,
+        ...(pending || !choice.selected.length ? choice.top : []),
+      ]);
+      if (groups.size)
+        console.log(
+          "Matching terms · " +
+            [...groups].map((g) => g.label + " (" + g.definition + ")").join(" · "),
+        );
       if (pending) {
-        console.log("\n" + choice.question);
         console.log(
           choice.different
             ? "After the user chooses, repeat --preview with --groups selected or --groups top, or revise the profile list."
@@ -225,7 +235,6 @@ async function run() {
             ),
           );
       }
-      const prompts = questions(m, { ...choice, required: false, decided: Boolean(values.groups) });
       if (prompts.length) console.log("\nChoose what to investigate");
       prompts.forEach((q, i) => console.log(i + 1 + ". " + q));
       console.log(
@@ -244,10 +253,22 @@ async function run() {
   if (values.draft) {
     console.log("Full infographic text preview · no image has been generated");
     const sections = infographicDraft(m);
-    for (const { label, rows } of sections) console.log("\n[" + label + "]\n" + rows.join("\n"));
-    console.log("\nPrivate review notes · outside the infographic");
+    const copy = imageText(sections);
+    const file = values["review-file"];
+    reviewFile(file, copy);
+    console.log("\n" + copy);
+    console.log("Private review notes · outside the infographic");
+    if (file)
+      console.log(
+        "Paste the whole block above in chat, including all chart rows and the footnote. Link this copy and keep the same --review-file with --final after approval:",
+        file,
+      );
     const alternatives = [];
     const onImage = (s) => sections.some(({ rows }) => rows.some((row) => row.startsWith(s)));
+    if (m.raisedTen && !onImage(m.raisedTen))
+      alternatives.push(
+        "The ten highest-funded companies checked raised " + m.raisedTen + " combined.",
+      );
     if (m.billionCompanies)
       alternatives.push(
         num(m.billionCompanies) +
@@ -323,41 +344,29 @@ async function run() {
       console.log("\nOther angles to consider\n" + alternatives.slice(0, 3).join("\n"));
     console.log("\nPrivate review · " + qualityAdvice(m));
     console.log(
-      "\nWhat would you keep, cut or swap? Approve this infographic text before generating the image. No files written.",
+      "\nWhat would you keep, cut or swap? Approve this infographic text before generating the image." +
+        (file ? "" : " No files written."),
     );
     return;
   }
   if (researchGaps(m)) console.warn(researchGaps(m));
   if (fs.existsSync(folder))
     throw Error("Choose a new --out directory to preserve previous files.");
-  const browser = await launch();
-  let img, pdf;
-  try {
-    const page = await browser.newPage();
-    await page.route(/^https?:/, (route) => route.abort());
-    const home = pathToFileURL(path.join(__dirname, "..", "index.html")).href;
-    await page.goto(home);
-    img = await page.evaluate(async (model) => {
-      const canvas = document.createElement("canvas");
-      await paintWrap(canvas, model);
-      return canvas.toDataURL("image/png").split(",")[1];
-    }, m);
-    await page.emulateMedia({ media: "print" });
-    await page.evaluate(async (model) => {
-      document.title = model.demo ? "X Follower Wrap | Fictional demo" : "X Follower Wrap";
-      WrapReport.render(model);
-      await document.fonts.ready;
-      WrapReport.checkLayout();
-    }, m);
-    pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true, tagged: true });
-  } finally {
-    await browser.close();
-  }
+  // The standard guided path also protects the reviewed draft if an agent
+  // accidentally drops the flag on the final turn. Custom drafts take priority.
+  const standard = path.resolve("private/infographic.txt");
+  const review =
+    values["review-file"] ??
+    (!values.demo && path.dirname(folder) === path.dirname(standard) && fs.existsSync(standard)
+      ? standard
+      : undefined);
+  if (review) reviewFile(review, imageText(infographicDraft(m)), true);
+  const { img, pdf } = await require("./export.cjs").render(m, values.renderer);
   fs.mkdirSync(path.dirname(folder), { recursive: true, mode: 0o700 });
   fs.mkdirSync(folder, { mode: 0o700 });
   const write = (name, v) =>
     fs.writeFileSync(path.join(folder, name), v, { mode: 0o600, flag: "wx" });
-  write("wrap.png", Buffer.from(img, "base64"));
+  write("wrap.png", img);
   write("report.pdf", pdf);
   write("post.txt", caption(m) + "\n");
   write("post-long.txt", fullPost(m) + "\n");
@@ -375,6 +384,10 @@ async function run() {
     "duplicates,",
     m.skipped,
     "skipped.",
+  );
+  console.log(
+    "If quoting the tweet, use this complete saved text, including any fictional label.\n\n" +
+      caption(m),
   );
   if (m.skipped) console.warn("Review the source export for partial results.");
 }

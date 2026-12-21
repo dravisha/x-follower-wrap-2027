@@ -112,7 +112,7 @@ test("original and alternative groups get distinct, anonymous research leads", (
     /PrivateAlias|private_|test\.invalid|starred in a play/,
   );
   const sparse = inspect(sample("writer"), simple("Writers, Artists"));
-  assert.match(sparse.selected[0].insight, /No writing or publishing credits verified/);
+  assert.match(sparse.selected[0].insight, /^Check book titles.*publisher catalogues/);
   assert.match(sparse.selected[1].insight, /No bios matched/);
 });
 
@@ -156,7 +156,7 @@ test("group-specific verified reviews outrank text clues and never move to an un
   assert.deepEqual(labels(choice.top), ["Actors", "Writers", "Musicians"]);
   assert.match(choice.selected[0].insight, /Reviewed.*debut novel/);
   assert.match(choice.selected[1].insight, /Charting artists.*1 verified/);
-  assert.match(choice.top[0].insight, /No acting or screen credits verified/);
+  assert.match(choice.top[0].insight, /^Check cast lists.*worldwide box office/);
   assert.equal(choice.selected[0].insight, choice.top[1].insight);
   assert.equal(choice.selected[1].insight, choice.top[2].insight);
   assert.doesNotMatch(JSON.stringify(choice), /private_|https:|roleSource|charts\.test/);
@@ -251,4 +251,28 @@ test("newly suggested engineering roles surface company leads without claiming e
   assert.equal(result.top[0].label, "Engineers");
   assert.match(result.top[0].insight, /NVIDIA \(2\), OpenAI \(1\).*Employment is unverified/);
   assert.doesNotMatch(result.top[0].insight, /Amazon|Oracle/);
+});
+
+test("a company mention cannot hide a project and newsletter frequency cannot hide a book", () => {
+  const data = sample(
+    "Engineer using NVIDIA tools. Open-source maintainer",
+    "Writer. Weekly newsletter",
+    "Novelist with a newsletter",
+    "Author. Published a book",
+    "Creator and podcast host",
+  );
+  const choice = inspect(data, simple("Creators, Engineers, Writers"));
+  assert.match(choice.selected[0].insight, /^1 bio mentions writing or publishing credits/);
+  assert.match(choice.selected[1].insight, /1 bio mentions show or channel credits/);
+  assert.match(choice.selected[2].insight, /open-source.*NVIDIA \(1\).*employment.*unverified/);
+});
+
+test("bare roles get a specific source to check and protected-only groups stay private", () => {
+  const data = sample("Teacher", "Inventors", "Athlete and Olympic medalist", "Photographer");
+  data.profiles[2].protected = true;
+  const choice = inspect(data, simple("Educators, Inventors, Athletes"));
+  assert.match(choice.selected[0].insight, /Check course titles.*catalogues/);
+  assert.match(choice.selected[1].insight, /Check inventor credits.*patent records/);
+  assert.match(choice.selected[2].insight, /Only protected profiles/);
+  assert.doesNotMatch(JSON.stringify(choice), /medal|Olympic/);
 });

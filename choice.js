@@ -34,10 +34,13 @@
         "series c",
         "series d",
         "raised funding",
+        "raised a round",
+        "closed a round",
       ],
+      "funding amounts and dates in company announcements",
     ],
     [
-      /\b(?:investors?|vcs?|fund managers?)\b/i,
+      /\b(?:investors?|vcs?|venture capital|fund managers?)\b/i,
       "fund management roles",
       [
         "managing partner",
@@ -46,6 +49,13 @@
         "managing director",
         "venture partner",
       ],
+      "partner roles on firm rosters and fund sizes in closing announcements",
+    ],
+    [
+      /\b(?:investors?|vcs?|venture capital|fund managers?)\b/i,
+      "investment deals",
+      ["invested in", "led the round", "led a round", "portfolio companies", "seed checks"],
+      "which deals the investors led using company financing announcements",
     ],
     [
       /\b(?:engineers?|developers?|programmers?|swe|sde)\b/i,
@@ -59,9 +69,16 @@
         "open-source maintainer",
         "contributed to open source",
       ],
+      "open-source contributions in project repositories and release notes",
     ],
     [
-      /\b(?:engineers?|developers?|designers?|founders?|creators?|product|students?)\b/i,
+      /\b(?:creators?|podcasters?|streamers?|youtubers?|broadcasters?)\b/i,
+      "show or channel credits",
+      ["host of", "co-host of", "podcast host", "my podcast", "my channel", "my YouTube channel"],
+      "host and producer credits in episode listings",
+    ],
+    [
+      /\b(?:engineers?|developers?|designers?|founders?|creators?|product|operators?)\b/i,
       "shipped products or projects",
       [
         "shipped a product",
@@ -73,6 +90,13 @@
         "launched an app",
         "launched a startup",
       ],
+      "product launches and individual contributions in release notes",
+    ],
+    [
+      /\b(?:educators?|teachers?|creators?|professors?|lecturers?)\b/i,
+      "published courses",
+      ["course creator", "published a course", "online course creator", "launched a course"],
+      "course titles and instructor credits in course catalogues",
     ],
     [
       /\b(?:writers?|authors?|novelists?|educators?)\b/i,
@@ -87,7 +111,11 @@
         "author of a book",
         "published novelist",
         "published author",
+        "debut novel",
+        "bestselling author",
+        "best-selling author",
       ],
+      "book titles and publication dates in publisher catalogues",
     ],
     [
       /\b(?:actors?|actress(?:es)?|film|cinema|filmmakers?)\b/i,
@@ -102,6 +130,7 @@
         "credited in",
         "starring in",
       ],
+      "cast lists for credited roles and the films’ worldwide box office",
     ],
     [
       /\b(?:musicians?|singers?|songwriters?|composers?)\b/i,
@@ -115,10 +144,19 @@
         "recorded an album",
         "debut album",
         "released a single",
+        "composed the score",
+        "composed music for",
       ],
+      "recording credits in liner notes and chart peaks for the credited tracks",
     ],
     [
-      /\b(?:researchers?|scientists?|academics?|students?|educators?)\b/i,
+      /\b(?:students?|undergrads?|developers?|engineers?)\b/i,
+      "hackathon results",
+      ["hackathon winner", "hackathon finalist", "won a hackathon", "hackathon champion"],
+      "hackathon projects and placements in the organizers’ results",
+    ],
+    [
+      /\b(?:researchers?|scientists?|academics?|students?|educators?|professors?)\b/i,
       "published research",
       [
         "published papers",
@@ -128,10 +166,12 @@
         "paper published",
         "co-authored a paper",
         "first author",
+        "paper accepted at",
       ],
+      "paper titles, authors and venues in journals or conference proceedings",
     ],
     [
-      /\b(?:athletes?|sports?|players?|coaches?)\b/i,
+      /\b(?:athletes?|sports?|players?|coaches?|olympians?)\b/i,
       "medals or championship titles",
       [
         "gold medal",
@@ -142,31 +182,45 @@
         "olympic medalist",
         "olympic medallist",
       ],
+      "medals and championship titles in official competition results",
     ],
     [
       /\b(?:journalists?|writers?|reporters?|media)\b/i,
       "bylines",
       ["byline", "bylines", "published in", "wrote for"],
+      "article bylines and publication dates in newsroom archives",
     ],
     [
-      /\b(?:artists?|designers?|photographers?|illustrators?)\b/i,
+      /\b(?:artists?|designers?|photographers?|illustrators?|curators?|painters?)\b/i,
       "exhibitions",
-      ["solo show", "solo exhibition", "exhibited at", "group exhibition", "museum exhibition"],
+      [
+        "solo show",
+        "solo exhibition",
+        "exhibited at",
+        "group exhibition",
+        "museum exhibition",
+        "curated an exhibition",
+      ],
+      "exhibition titles and dates in museum or gallery archives",
     ],
     [
-      /\b(?:students?|developers?|engineers?)\b/i,
-      "hackathon results",
-      ["hackathon winner", "hackathon finalist", "won a hackathon", "hackathon champion"],
+      /\b(?:writers?|journalists?|creators?|authors?)\b/i,
+      "newsletters",
+      ["newsletter", "newsletters", "Substack"],
+      "newsletter bylines and publication history in issue archives",
+      true, // Topic only. Prefer a direct publication credit even when less frequent.
     ],
     [
-      /\b(?:educators?|teachers?|creators?)\b/i,
-      "published courses",
-      ["course creator", "published a course", "online course creator", "launched a course"],
+      /\b(?:engineers?|developers?|researchers?|scientists?|inventors?|designers?)\b/i,
+      "patents",
+      ["patent", "patents", "patent holder", "patented"],
+      "inventor credits and grant dates in patent records",
     ],
   ];
-  function insight(group, model) {
+  function insight(group, model, lead) {
     const { label, rows } = group;
     if (!rows.length) return "No bios matched these terms.";
+    if (!lead.publicCount) return "Only protected profiles matched. Skip individual research.";
     // Only reuse reviewed results explicitly linked to the same selected group.
     const milestone = model?.milestones?.find((d) => d.group === label);
     if (milestone) return "Reviewed · " + milestone.fact;
@@ -202,40 +256,54 @@
         );
     }
 
-    const eligible = rows.filter(({ p }) => !p.protected).map(({ p }) => p);
-    if (/engineer|developer|research|programmer|\bswe\b|\bsde\b/i.test(label)) {
-      const companies = teamMentions(eligible)
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 3);
-      if (companies.length) {
-        return (
-          "Company mentions in public bios · " +
-          companies.map(({ label, count }) => label + " (" + num(count) + ")").join(", ") +
-          ". Employment is unverified."
-        );
-      }
+    const findings = [];
+    if (lead.count) {
+      findings.push(
+        num(lead.count) +
+          (lead.count === 1 ? " bio mentions " : " bios mention ") +
+          lead.cue +
+          (lead.companies.length ? "." : ". Unverified."),
+      );
     }
+    if (lead.companies.length)
+      findings.push(
+        "Company mentions · " +
+          lead.companies.map(({ label, count }) => label + " (" + num(count) + ")").join(", ") +
+          (lead.count ? ". Credits and employment are unverified." : ". Employment is unverified."),
+      );
+    return findings.join(" ") || "Check " + lead.check + ".";
+  }
+
+  function researchLead({ label, rows }) {
+    const eligible = rows.filter(({ p }) => !p.protected);
     const topics = clues.filter(([pattern]) => pattern.test(label));
+    const profiles = eligible.map(({ p }) => p);
+    const companies = /engineer|developer|research|programmer|\bswe\b|\bsde\b/i.test(label)
+      ? teamMentions(profiles)
+          .sort((a, b) => b.count - a.count)
+          .slice(0, 3)
+      : [];
     // Use the same phrase boundaries, normalization and link exclusions as the
     // actual report. Count a bio once even if it matches several terms.
-    if (topics.length) {
-      const checks = topics.map(([, , terms], i) => ({ label: "Check " + i, terms }));
-      const matches = [];
-      for (let i = 0; i < checks.length; i += 3)
-        matches.push(...Focus.members(eligible, checks.slice(i, i + 3)));
-      const best = matches
-        .map(({ rows }, i) => ({ count: rows.length, cue: topics[i][1] }))
-        .sort((a, b) => b.count - a.count)[0];
-      if (best.count)
-        return (
-          num(best.count) +
-          (best.count === 1 ? " bio mentions " : " bios mention ") +
-          best.cue +
-          ". Unverified."
-        );
-      return "No " + best.cue + " verified yet.";
-    }
-    return "No verified achievement for this group yet.";
+    const checks = topics.map(([, , terms], i) => ({ label: "Check " + i, terms }));
+    const matches = [];
+    for (let i = 0; i < checks.length; i += 3)
+      matches.push(...Focus.members(profiles, checks.slice(i, i + 3)));
+    const best = matches
+      .map(({ rows }, i) => ({
+        count: rows.length,
+        cue: topics[i][1],
+        check: topics[i][3],
+        credit: rows.length && !topics[i][4] ? 1 : 0,
+      }))
+      .sort((a, b) => b.credit - a.credit || b.count - a.count)[0];
+    return {
+      publicCount: profiles.length,
+      companies,
+      robotics: eligible.some(({ clean }) => /\brobotics\b/.test(clean)),
+      check: "official project credits for a specific contribution and its release date",
+      ...best,
+    };
   }
 
   function inspect({ profiles, withBio }, focus, model = null) {
@@ -271,12 +339,15 @@
     const descriptions = new Map();
     for (const group of new Set([...selected, ...top])) {
       const { label, rows, definition } = group;
-      descriptions.set(group, {
+      const lead = researchLead(group);
+      const description = {
         label,
         count: rows.length,
         definition,
-        insight: insight(group, selected.includes(group) ? model : null),
-      });
+        insight: insight(group, selected.includes(group) ? model : null, lead),
+      };
+      Object.defineProperty(description, "lead", { value: lead });
+      descriptions.set(group, description);
     }
     const names = (groups) => new Intl.ListFormat("en").format(groups.map((g) => g.label));
     const question = promoted
@@ -286,9 +357,21 @@
           names(selected) +
           " or replace Students with people learning a specific skill?"
         : "";
+    // Keep overlap in the rankings. An extra question about another field
+    // needs a clue beyond the same people already covered by the lineup.
+    const chosen = selected.length ? selected : top;
+    const covered = new Set(chosen.flatMap((g) => g.rows.map(({ p }) => p)));
+    const others = pool
+      .filter((g) => !chosen.includes(g))
+      .map(({ label, rows }) => ({ label, rows: rows.filter(({ p }) => !covered.has(p)) }))
+      .filter((g) => g.rows.length)
+      .map(researchLead)
+      .filter((lead) => lead.count)
+      .sort((a, b) => b.credit - a.credit || b.count - a.count);
     const result = {
       selected: selected.map((g) => descriptions.get(g)),
       top: top.map((g) => descriptions.get(g)),
+      otherLeads: [...new Set(others.map((lead) => lead.cue))].slice(0, 2),
       question,
       required: Boolean(promoted) || narrowedStudents,
       different: Boolean(promoted),

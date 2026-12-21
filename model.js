@@ -51,7 +51,10 @@
   }
   function handle(s) {
     const v = (s || "").trim().replace(/^@/, "");
-    check(/^[A-Za-z0-9_]{0,15}$/.test(v), "Use an X handle without a URL.");
+    check(
+      /^[A-Za-z0-9_]{0,15}$/.test(v),
+      "Use an X handle of up to 15 letters, digits or underscores, without a URL.",
+    );
     return v;
   }
   function link(s) {
@@ -565,9 +568,13 @@
     }
     if (m.raised || m.aum || m.reviewed || m.milestones.length) {
       add(fundingLine(m));
-      if (m.milestones.length)
-        add("Among my X followers\n" + m.milestones.map((item) => "• " + item.fact).join("\n")) ||
-          add("Among my X followers\n" + m.milestones[0].fact);
+      for (let count = m.milestones.length; count > 0; count--) {
+        const facts = m.milestones
+          .slice(0, count)
+          .map((item) => "• " + item.fact)
+          .join("\n");
+        if (add("Among my X followers\n" + facts)) break;
+      }
       add(investorLine(m));
       if (m.reviewed) {
         const teams = m.logos.map((l) => l.label);
@@ -767,7 +774,8 @@
       if (bottom === "milestones") check(m.milestones.length, "Supply verified milestones first.");
       if (bottom === "words")
         check(
-          m.focus?.sections.some((g) => g.words.length),
+          (m.milestones.length > 1 && m.words.length && !m.raised && !m.aum && !m.capital) ||
+            m.focus?.sections.some((g) => g.words.length),
           "No group keywords available.",
         );
       if (bottom === "comparisons")

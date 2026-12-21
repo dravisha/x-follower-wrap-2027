@@ -1,7 +1,9 @@
 // One 4:5 artboard shared by the offline preview and the command line.
 async function paintWrap(canvas, m) {
-  await document.fonts.load("500 40px Inter");
-  await document.fonts.ready;
+  if (typeof document !== "undefined") {
+    await document.fonts.load("500 40px Inter");
+    await document.fonts.ready;
+  }
   canvas.width = 2048;
   canvas.height = 2560;
   const c = canvas.getContext("2d");
@@ -191,7 +193,7 @@ function compose(m, c) {
     !m.aum &&
     !m.capital &&
     m.milestones.length &&
-    m.bottom !== "words" &&
+    (m.bottom !== "words" || (m.milestones.length > 1 && m.words.length)) &&
     m.bottom !== "comparisons";
   const bottom =
     m.bottom ||
@@ -462,9 +464,14 @@ function compose(m, c) {
       1252,
       "Each of the " +
         num(total) +
-        " bios with a recognized role counts once. " +
-        num(m.fields.unknown) +
-        " unclassified bios excluded.",
+        " bios with a recognized role counts once." +
+        (m.fields.unknown
+          ? " " +
+            num(m.fields.unknown) +
+            (m.fields.unknown === 1
+              ? " unclassified bio excluded."
+              : " unclassified bios excluded.")
+          : ""),
       1160,
     );
     const shades = ["#080808", "#494949", "#727272", "#999", "#bbb", "#dedede"];
@@ -621,5 +628,5 @@ function compose(m, c) {
     }));
 }
 
-if (typeof module !== "undefined") module.exports = { infographicDraft };
+if (typeof module !== "undefined") module.exports = { paintWrap, infographicDraft };
 else Object.assign(globalThis, { paintWrap, infographicDraft });
