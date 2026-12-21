@@ -1,60 +1,64 @@
 # Get your X followers from Apify
 
-Already have a follower export? Skip to [opening your wrap](#4-open-your-wrap).
-
-Use **one public X account you own**. Apify and a third-party scraper process the handle and follower profiles online. The wrap runs locally after download. Neither method needs X credentials or cookies. The API method requires an Apify token. The Console alternative uses your Apify sign-in.
+Start with the public X handle. Codex or Claude Code should handle setup, check the available Free balance and collect the profiles. The agent needs a local token or browser access to Apify Console. No X password or cookies are needed. Apify and the third-party scraper process the public handle and profiles. The analysis runs locally.
 
 ## 1. Check your free credits
 
-Use the [Apify Free plan](https://apify.com/pricing), currently $5 in usage credits per month. Open **Billing** in Apify Console, verify the plan is Free, and subtract this cycle’s usage from the included credits. Round down to cents and leave room for any work in progress. Recheck before each run.
+**Agent workflow.** Use the handle already provided, or ask for it if missing. Don’t ask about an export, an Apify account or a balance up front. If the user has already supplied usable profiles or a completed run, reuse them. Respect a request to skip Apify.
 
-**Out of credits?** You can wait for renewal or [buy more usage by upgrading your plan](https://apify.com/pricing). If you upgrade, use [Apify Console](#3-console-alternative-without-a-token), set a spending limit, and import the downloaded file locally. The script only starts runs on Free. It never purchases credits, upgrades an account or retries collection.
+1. Read the displayed follower count on X if available. Check for an existing matching run before spending any credits. Avoid duplicate work, including a new run to resolve a permissions problem.
+2. From the project root, run the following read-only check with Python 3.10+. It uses the existing local `APIFY_TOKEN` without printing it. Replace `25000` with the displayed follower count, or omit `--expected-followers 25000` if the count is unknown. No files or runs are created.
 
-Open [Export X (Twitter) Followers & Following](https://apify.com/arjun_code/x-twitter-followers-followings-scraper) by `arjun_code` in Apify Console. Check your remaining credit and the [current price for your plan](https://apify.com/arjun_code/x-twitter-followers-followings-scraper/pricing).
+```sh
+python3 scripts/apify.py --check-credit --json --expected-followers 25000
+```
 
-At an example price of $0.15 per 1,000 profiles plus a $0.00005 minimum startup charge, a fresh $5 balance covers up to **33,333 profiles**. Actual costs depend on the current rates and startup charge. Check the estimate below before starting.
+3. On success, use a positive `creditUsd` directly as `--credit-usd` in [step 2](#2-use-the-api). If `capacity` is zero, stop before collection. The script reads the [plan](https://docs.apify.com/api/v2/users-me-get), [current usage](https://docs.apify.com/api/v2/users-me-limits-get) and Actor pricing. It rounds available dollars down to cents. `capacity` estimates the maximum profiles covered, and `minimumCapUsd` estimates the minimum ceiling for the requested count. `fits` compares that minimum with available credit. Without a count, the last two values are `null`. A positive estimate never overrides a lower user limit or authorizes spending. Omit `--json` for a human-readable check.
+4. If no usable token is available, open [Apify Console](https://console.apify.com/) in the user’s browser. Reuse a signed-in session or sign in through the site. If the user needs a new account and has authorized creation, [create an Apify Free account](https://console.apify.com/sign-up) with their chosen identity. Do not add payment details, start a paid trial or upgrade the plan. Account setup runs in the browser. The Python script never registers an account.
+5. In Console, check **Billing** yourself. Verify the Free plan, remaining monthly allowance, usage limit and any running jobs in the correct account. Check the [Actor’s current Free price](https://apify.com/arjun_code/x-twitter-followers-followings-scraper/pricing). If the account is paid or the remaining Free balance cannot be confirmed, stop. If no token is available, use [step 3](#3-console-alternative-without-a-token) directly. An API token is optional for Console collection.
+6. Ask for help only on the specific step you cannot complete, such as choosing an identity, consenting to new terms, completing a login or verifying an email. Let the user perform private steps directly on the site, then resume and check the balance yourself. Never request passwords, verification codes or tokens in chat. If neither API nor browser access can verify the plan or credit, ask only for the missing information and pause collection.
+
+**Before starting**, explain that Apify and the scraper process the public profiles. Share the handle, estimated cost, scope and cap. Reuse existing authorization for the same scope and cap. Get consent if needed, including before collecting a smaller sample in place of the full request. Use the lowest of the authorized ceiling, remaining free credit and $5. Allow for any other jobs and additional startup costs. Never run parallel scrapers or automatically start another run.
+
+For example, at $0.15 per 1,000 profiles plus a $0.00005 startup charge, a fresh $5 balance covers up to **33,333 profiles**. Actual costs depend on current rates and start charges. If credit is short, offer a smaller sample or wait for renewal. [Plan options](https://apify.com/pricing) are available for users to review independently. The agent must never purchase credits or change the plan.
 
 ## 2. Use the API
 
-With Python 3.10+ installed, open a terminal in the unzipped project. Replace `YOUR_HANDLE` with your handle and `25000` with the follower count shown on X. This preview makes **no network requests** and creates no files.
+Use the existing token when it works. With a limited token, check **Allow this token to access default run storages** before spending credits. A successful balance check verifies access to pricing and usage. It cannot check download permissions. If permissions are uncertain, use Console.
+
+Preview the request with the actual handle and count. The preview makes no network requests.
 
 ```sh
 python3 scripts/apify.py YOUR_HANDLE --limit 0 --expected-followers 25000 --output private/followers.json
 ```
 
-In Apify Console → **Settings → API & Integrations**, create a [limited token](https://docs.apify.com/account/api-tokens/limited-permissions). Check these settings **before starting the scraper**.
+**Only after authorization**, use the balance from step 1 in place of `4.50` and set `--max-usd` to the approved ceiling. The following example has a $4 cap. It starts one real run.
 
-1. Grant read access to your plan and usage.
-2. Under resource-specific permissions, select `arjun_code/x-twitter-followers-followings-scraper`. Allow reading and running this Actor. Add **List runs** if you need to recover a run started with a different token.
-3. Turn on [**Allow this token to access default run storages**](https://docs.apify.com/account/api-tokens/limited-permissions#default-run-storages). This is off by default. With restricted storage, a run can spend credits and finish successfully while the token still cannot download the results. The balance check verifies plan, usage and pricing access. It cannot test dataset access.
+```sh
+python3 scripts/apify.py YOUR_HANDLE --limit 0 --expected-followers 25000 --credit-usd 4.50 --max-usd 4.00 --output private/followers.json --confirm
+```
 
-Keep the token out of the project, command history and screenshots. Set it as `APIFY_TOKEN` in your terminal session. This example for Bash or Zsh prompts without displaying the token.
+The script rechecks the Free account, unused balance and pricing, then sets [`maxTotalChargeUsd`](https://docs.apify.com/api/v2/actors-runs-post). For `--limit 0`, omitting `--max-usd` uses the lowest of the supplied balance, rechecked balance and $5. Only omit it when that entire ceiling is authorized. The check cannot reserve credit against concurrent jobs.
+
+If estimated capacity falls short, the script stops. A positive `--limit` always requires an explicit `--max-usd`. Use `--allow-partial` only for an authorized sample when the count is unknown or the target exceeds the current cap. The script still checks the plan, pricing model and cap. If individual event rates are unavailable, verify them in Console before proceeding.
+
+### Optional limited token setup
+
+Use this route when the user prefers API access and a token is needed. Otherwise, continue in Console. In **Settings → API & Integrations**, create a [limited token](https://docs.apify.com/account/api-tokens/limited-permissions) only with authorization.
+
+1. Grant read access to the plan and usage.
+2. Allow reading and running `arjun_code/x-twitter-followers-followings-scraper`. Add **List runs** to recover a run started with a different token.
+3. Enable [**Allow this token to access default run storages**](https://docs.apify.com/account/api-tokens/limited-permissions#default-run-storages).
+
+Keep the token out of project files, command arguments, screenshots and chat. If secret entry must happen in the user’s terminal, use `--prompt-token` there. For Bash or Zsh, the user can alternatively set a hidden value in the same session running the check, then `unset APIFY_TOKEN` when finished.
 
 ```sh
 printf 'Apify token (hidden): '
 read -rs APIFY_TOKEN
 export APIFY_TOKEN
 printf '\n'
+python3 scripts/apify.py --check-credit
 ```
-
-Check your [plan and usage](https://docs.apify.com/api/v2/users-me-limits-get) and the Actor’s current Free prices. This read-only command estimates how many profiles your balance could cover and the minimum spending ceiling for your follower count, rounded up to the next cent. It starts no run.
-
-```sh
-python3 scripts/apify.py --check-credit --expected-followers 25000
-```
-
-If the agent cannot access your terminal environment, run the next command yourself with `--prompt-token` added. The script prompts in your own interactive terminal and hides the input. Never paste a token into chat.
-
-**The next command starts a real run.** Replace `25000` and `4.50` with your follower count and remaining free credit. For `--limit 0`, the ceiling defaults to the smallest of your entered balance, the current checked balance and $5. Use `--max-usd` to set a lower ceiling. Leave room for other jobs and a higher startup fee. Each new run starts from the beginning.
-
-```sh
-python3 scripts/apify.py YOUR_HANDLE --limit 0 --expected-followers 25000 --credit-usd 4.50 --output private/followers.json --confirm
-unset APIFY_TOKEN
-```
-
-The script checks your [Free plan](https://docs.apify.com/api/v2/users-me-get), [usage](https://docs.apify.com/api/v2/users-me-limits-get) and the Actor’s pricing before starting. It passes your dollar ceiling as [`maxTotalChargeUsd`](https://docs.apify.com/api/v2/actors-runs-post). It refuses paid plans and caps above $5 or either available balance. The check cannot reserve credit against concurrent runs. Open the saved JSON in [step 4](#4-open-your-wrap).
-
-**If the cap looks too small**, the script stops before starting. If you have free credits left, you can choose a smaller sample such as `--limit 100 --max-usd 1`. A positive limit always requires an explicit dollar ceiling. If you cannot get a reliable count, replace `--expected-followers 25000` with `--allow-partial` only if you accept a sample. This flag also allows a run when the estimate falls short or individual event rates are unavailable. Free-plan, pricing-model and spending safeguards still apply.
 
 The downloader checks the number of rows against the [dataset items API’s pagination total](https://docs.apify.com/api/v2/dataset-items-get). It accepts short pages and stops without publishing a file if it detects repeated pages or an incomplete download. A complete download covers what the Actor collected. The account’s displayed follower count can still differ.
 
@@ -84,34 +88,26 @@ unset RUN_ID APIFY_TOKEN
 
 ## 3. Console alternative without a token
 
-Under **Run options**, set [Maximum cost per run](https://docs.apify.com/actors/monetize/pay-per-event) before starting. Leave room in your budget for both the test and the full run. Each run has its own cap. If you only want to use existing credits, keep the combined limits within your remaining balance.
+The agent can complete collection directly in [Apify Console](https://console.apify.com/) when browser access is available. Confirm the Free plan, remaining credit and price as described in step 1. Open [Export X (Twitter) Followers & Following](https://apify.com/arjun_code/x-twitter-followers-followings-scraper). Under **Run options**, set [Maximum cost per run](https://docs.apify.com/actors/monetize/pay-per-event) to the authorized cap. Stop if the ceiling cannot be enforced.
 
-### Test ten rows
-
-In **Input**, switch to **JSON**, replace the entire example with this [Actor input](https://apify.com/arjun_code/x-twitter-followers-followings-scraper/input-schema) and change `YOUR_HANDLE` to your username without `@`.
+In **Input**, switch to **JSON**, replace the example with this [Actor input](https://apify.com/arjun_code/x-twitter-followers-followings-scraper/input-schema) and replace `YOUR_HANDLE` with the user’s handle without `@`.
 
 ```json
 {
   "screenNames": ["YOUR_HANDLE"],
   "relationshipType": "followers",
-  "maxItemsPerUser": 10,
+  "maxItemsPerUser": 0,
+  "maxProfilesScannedPerUser": 0,
   "includeRawUser": false
 }
 ```
 
-Select **Start**. In **Output**, check that `source_screen_name` is your handle, `relationship_type` is `followers` and `screen_name` identifies a follower. The bio is in `description` and can be blank.
-
-### Collect and download
-
-- Change `maxItemsPerUser` to the number of profiles you want. Use `0` to request every available page. For a full export also set `"maxProfilesScannedPerUser": 0` to avoid stopping at a filter scan limit. Recheck the price, target count and dollar ceiling before starting.
-- To exclude protected follower profiles, add `"visibility": "public"` to the input. The 20,000-profile scan default applies only when filters are active.
-- Start the run. Check its status, log and row count. X can return fewer profiles than your displayed count. A timeout or spending cap can also leave you with a partial snapshot.
-- Open the full run’s [dataset](https://docs.apify.com/storage/dataset). Select **Export → JSON → Download**. CSV with headers also works. Keep the export in the ignored `private/` folder or outside the repository and avoid resaving it in a spreadsheet, which can round long IDs.
-
-To minimize the export, use **Select fields** to keep only `status`, `source_screen_name`, `relationship_type`, `user_id`, `screen_name`, `name`, `description` and `protected`.
+- For a sample, use the agreed positive count in `maxItemsPerUser`. For a full request, use `0`. To skip protected profiles when requested, add `"visibility": "public"`. The default scan limit of 20,000 applies only to filtered runs.
+- Once authorized, select **Start** once. Check status, log, charges and row count. A timeout, spending cap or X’s available results can leave a partial snapshot. Verify that `source_screen_name` matches the requested account and `relationship_type` is `followers`.
+- Open the [dataset](https://docs.apify.com/storage/dataset), select **Export → JSON → Download**, and save the result under the ignored `private/` directory. Under **Select fields**, retain `status`, `source_screen_name`, `relationship_type`, `user_id`, `screen_name`, `name`, `description` and `protected`. Avoid resaving the export in a spreadsheet, which can round long IDs.
 
 ## 4. Open your wrap
 
-Unzip the [project](../README.md), open `index.html` in your browser and choose the downloaded file. Compare the imported count with the dataset. If you used a limit, describe the result as a sample. Review the graphic and text before sharing.
+The agent should continue directly to [analysis and research](../AGENTS.md), comparing imported profiles against the dataset and expected count. Flag any sample or coverage gaps. For a browser-only wrap, open `index.html` and select the saved JSON.
 
-Keep [Apify storage access](https://docs.apify.com/account/collaboration/general-resource-access) restricted. Keep the raw files and run links private. Delete unneeded copies from Apify and your computer when you finish.
+Keep [Apify storage access](https://docs.apify.com/account/collaboration/general-resource-access) restricted. Keep raw files and run links private. Review the graphic and text before sharing.

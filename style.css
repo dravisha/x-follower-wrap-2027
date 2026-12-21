@@ -200,6 +200,11 @@ button:disabled {
   grid-column: 1 / -1;
   margin: 2px 0 0;
 }
+#lineups .finding {
+  margin: 6px 0;
+  color: #111;
+  font-size: 15px;
+}
 #lineups button {
   margin-top: 8px;
   border: 1px solid #111;
@@ -225,10 +230,26 @@ button:disabled {
 }
 #decisions .copy {
   padding: 18px 20px;
-  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
   background: #f3f3f1;
   margin: 16px 0 20px;
   color: #111;
+}
+#decisions .copy h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #565853;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+#decisions .copy section + section {
+  border-top: 1px solid #ccc;
+  margin-top: 16px;
+  padding-top: 12px;
+}
+#decisions .copy section div + div {
+  margin-top: 4px;
 }
 #decisions label:has(input) {
   align-items: center;

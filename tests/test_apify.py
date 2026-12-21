@@ -81,6 +81,58 @@ class ExportTests(unittest.TestCase):
         self.assertTrue(all(call.args[0].get_method() == "GET" for call in api.call_args_list))
         self.assertFalse(self.out.exists())
 
+    def test_private_credit_json_is_read_only_and_can_feed_the_cap(self):
+        account = {"plan": self.plan, "email": "private@example.invalid", "id": "never-print"}
+        usage = dict(self.usage, current=dict(monthlyUsageUsd=1.009))
+        api = self.responses([account, usage, self.actor])
+        with redirect_stdout(io.StringIO()) as out:
+            apify.main(["--check-credit", "--json", "--expected-followers", "25000"])
+        result = json.loads(out.getvalue())
+        self.assertEqual(result, {
+            "creditUsd": "3.99", "profileUsd": "0.00015", "minimumStartupUsd": "0.00005",
+            "capacity": 26599, "expectedFollowers": 25000, "minimumCapUsd": "3.76", "fits": True,
+        })
+        self.assertEqual(apify.cost(result["creditUsd"]), apify.Decimal("3.99"))
+        self.assertEqual(api.call_count, 3)
+        self.assertTrue(all(c.args[0].get_method() == "GET" for c in api.call_args_list))
+        self.assertFalse(self.out.exists())
+
+    def test_credit_json_distinguishes_short_balance_and_unknown_count(self):
+        for args, fits in [([], None), (["--expected-followers", "25000"], False)]:
+            usage = dict(self.usage, current={"monthlyUsageUsd": 2})
+            api = self.responses([{"plan": self.plan}, usage, self.actor])
+            with redirect_stdout(io.StringIO()) as out:
+                apify.main(["--check-credit", "--json"] + args)
+            result = json.loads(out.getvalue())
+            self.assertIs(result["fits"], fits)
+            self.assertEqual(result["capacity"], 19999)
+            self.assertEqual(result["minimumCapUsd"], "3.76" if args else None)
+            self.assertTrue(all(c.args[0].get_method() == "GET" for c in api.call_args_list))
+
+    def test_credit_json_does_not_start_runs_or_prompt_for_a_missing_token(self):
+        for args in [self.confirm + ["--json"], ["--check-credit", "--json", "--confirm"]]:
+            with patch.object(apify, "request") as api, self.assertRaisesRegex(apify.Error, "--check-credit"):
+                apify.main(args)
+            api.assert_not_called()
+        with patch.dict(os.environ, {"APIFY_TOKEN": ""}), patch("getpass.getpass") as prompt, \
+                redirect_stdout(io.StringIO()) as out, self.assertRaisesRegex(apify.Error, "console.apify.com"):
+            apify.main(["--check-credit", "--json"])
+        self.assertEqual(out.getvalue(), "")
+        prompt.assert_not_called()
+        self.assertFalse(self.out.exists())
+
+    def test_credit_json_never_returns_partial_or_paid_results(self):
+        for answers in [
+            [{"plan": dict(self.plan, tier="STARTER")}],
+            [{"plan": self.plan}, self.usage, {"pricingInfos": []}],
+            [{"plan": self.plan}, self.usage, HTTPError("https://example.invalid", 403, "secret", {}, None)],
+        ]:
+            api = self.responses(answers)
+            with redirect_stdout(io.StringIO()) as out, self.assertRaises(apify.Error):
+                apify.main(["--check-credit", "--json"])
+            self.assertEqual(out.getvalue(), "")
+            self.assertTrue(all(c.args[0].get_method() == "GET" for c in api.call_args_list))
+
     def test_low_credit_shows_manual_options_without_charging(self):
         for used in [2, 5]:
             usage = dict(self.usage, current=dict(monthlyUsageUsd=used))

@@ -10,9 +10,9 @@ Start with the handle and up to three types of followers. For a first look at th
 node scripts/generate.cjs --input private/followers.json --handle YOUR_HANDLE --focus "Engineers, Founders, Investors" --preview
 ```
 
-**Compare the groups.** Each group shows its share of all nonempty bios, largest first. The preview also checks the roles in [the built-in vocabulary](../focus.js). If another group would outrank one you chose, it shows both sets of percentages and example matching terms. Ties favor your choices. These are the largest matches among the roles checked. A broad topic like software includes many more terms than a role like engineer.
+**Compare the groups.** Each group shows its share of all nonempty bios, largest first. The preview also checks the roles in [the built-in vocabulary](../focus.js). If another group would outrank one you chose, it names both sets of roles and shows their percentages, matching terms and a finding or research lead for each. Check the strongest public leads for both sets before asking which roles to feature. Clearly distinguish reviewed facts from unverified bio mentions. If evidence is missing, say what remains to be checked. Ties favor your choices. These are the largest matches among the roles checked. A broad topic like software includes many more terms than a role like engineer.
 
-- Keep your original groups with `--groups selected`, or switch to the highest concentrations with `--groups top`. A pending choice blocks `--draft` and `--final`. To mix groups, change `--focus` or revise the highlights file and preview again.
+- Keep your original groups with `--groups selected`, or switch to the highest concentrations with `--groups top`. A pending choice blocks `--draft` and `--final`. Rerun `--preview` with the chosen option for the relevant research questions. To mix groups, change `--focus` or revise the highlights file and preview again.
 - Switching to a different lineup keeps details attached to retained groups. The generator sets aside separate achievement, company, investor and team research. To restore it, verify its relevance, put the adopted groups and reviewed sections in a new highlights file and preview that file.
 - The term “Learners” triggers a review. The suggested Students group counts explicit student terms such as “undergrad” or “PhD candidate.” It excludes general references to learning, exploring and machine learning. If your interest is a specific activity, use an exact phrase such as “learning Python” with an accurate label.
 
@@ -127,7 +127,7 @@ The field chart appears automatically when at least 60 bios and 20% of the bios 
 
 ## Review and render
 
-Here is a complete example for someone who wants to keep Writers, Designers and Educators from the supplied creative example. Run the commands separately. Stop after the preview to choose the groups, then stop after the draft to review the proposed facts.
+Here is a complete example for someone who wants to keep Writers, Designers and Educators from the supplied creative example. Run the commands separately. Stop after the preview to choose the groups, then stop after the draft to approve the entire infographic in text.
 
 ```sh
 node scripts/generate.cjs --input private/followers.json --highlights examples/creative.json --preview
@@ -137,7 +137,9 @@ node scripts/generate.cjs --input private/followers.json --highlights examples/c
 node scripts/generate.cjs --input private/followers.json --highlights examples/creative.json --groups selected --draft
 ```
 
-**What would you keep, cut or swap?** In a conversation, ask the agent for two or three alternative facts from your data. For the CLI, choose from these options. They change the content while preserving the visual style.
+**Review the full infographic in text.** The draft uses the same layout choices as the image. Read from the header through the footnote, including every chart value, table row, headline figure and logo name. Bracketed headings explain the layout. The private notes below the footnote and any alternate facts are outside the graphic. This step creates no image, PDF or post.
+
+**What would you keep, cut or swap in the infographic?** In a conversation, ask the agent for two or three alternative facts from your data. For the CLI, choose from these options. They change the content while preserving the visual style.
 
 | Option | What it controls |
 | --- | --- |
@@ -149,7 +151,7 @@ node scripts/generate.cjs --input private/followers.json --highlights examples/c
 | `--bottom fields` | Use a pie of mutually exclusive roles instead of the other closing sections. |
 | `--word-shares` | Show the share of nonempty bios containing each word in the keyword chart. |
 
-Rerun the preview if the groups or evidence change, since the numbered findings can change too. Repeat the draft with your choices. When the content is approved, carry the same options into `--final` and choose a fresh folder.
+Rerun the preview if the groups or evidence change, since the numbered findings can change too. Show the complete revised draft after each edit. When the infographic text is approved, carry the same options into `--final` and choose a fresh folder.
 
 ```sh
 node scripts/generate.cjs --input private/followers.json --highlights examples/creative.json --groups selected --final --out private/final

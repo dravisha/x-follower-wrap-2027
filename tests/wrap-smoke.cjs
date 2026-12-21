@@ -10,6 +10,17 @@ const root = path.resolve(__dirname, "..");
 const forbidden =
   /demo_\d+|example\.org|Example fund |PrivateAlias|hidden_id_|source\.invalid|83192740513|"profiles"\s*:/i;
 
+// Transcript separators and line wraps are presentation details. Compare
+// every visible word, number and label, in order, against the canvas calls.
+function sameCopy(rows, rendered) {
+  const normalize = (a) =>
+    a
+      .join(" ")
+      .replace(/\s*·\s*|\s+/g, " ")
+      .trim();
+  assert.equal(normalize(rows), normalize(rendered));
+}
+
 function generate(t, creative) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wrap smoke "));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -149,8 +160,12 @@ test("offline UI keeps the poster, report and draft consistent when groups don't
       .setInputFiles({ name: "data.csv", mimeType: "text/csv", buffer: Buffer.from(contents) });
     await page.locator("#focus").fill(focus);
     await page.locator('button[type="submit"]').click();
+    await page.waitForSelector("#approve", { timeout: 5000 });
+    const draft = await page.locator(".copy section div").allTextContents();
+    assert.ok(draft.length > 0);
     await page.locator("#approve").click({ timeout: 5000 });
     await page.waitForSelector("#image:enabled", { timeout: 5000 });
+    sameCopy(draft, await page.evaluate(() => window.labels));
     return page.evaluate(() => ({
       poster: window.labels.join("\n"),
       report: document.querySelector("#wrap-report").textContent,
@@ -228,15 +243,28 @@ test("browser withholds the graphic until lineup and draft approval and prints d
       await page.locator("#lineups").textContent(),
       /Engineers.*Writers.*Students.*Engineers.*Actors.*Musicians/,
     );
+    assert.equal(await page.locator("#lineups .finding").count(), 5);
+    assert.match(await page.locator("#selected").textContent(), /Engineers, Writers, and Students/);
+    assert.match(await page.locator("#top").textContent(), /Engineers, Actors, and Musicians/);
     assert.ok(await page.locator("#report").isDisabled());
     await page.locator("#" + which).click();
     await page.locator("#approve").waitFor({ timeout: 5000 });
     assert.ok(await page.locator("#image").isDisabled());
     assert.equal(await page.locator(".sheet").count(), 0);
+    assert.match(await page.locator("#question").textContent(), /full infographic in text/);
+    const draftRows = page.locator(".copy section div");
+    if (which === "top") {
+      const picker = page.locator("select:has(option[value=shares])");
+      await picker.selectOption("shares");
+      assert.match(await page.locator(".copy").textContent(), /Share of bios containing/);
+    }
+    const draft = await draftRows.allTextContents();
+    assert.match(draft.join(" "), /Who follows me on X\?.*Fields in my audience.*unclassified/);
     assert.deepEqual(await page.evaluate(() => window.words), []);
     await page.locator("#approve").click();
     await page.waitForSelector("#image:enabled");
     const labels = await page.evaluate(() => window.words);
+    sameCopy(draft, labels);
     assert.ok(labels.includes("Fields in my audience"));
     assert.ok(labels.includes(which === "top" ? "Actors" : "Students"));
     assert.ok(!labels.includes("Inside these groups"));
@@ -293,12 +321,14 @@ test("a creative audience gets three credited achievements and an honest field c
     await paintWrap(canvas, m);
     WrapReport.render(m);
     return {
+      transcript: infographicDraft(m).flatMap((s) => s.rows),
       values: values.join(" "),
       pages: document.querySelectorAll(".sheet").length,
       pdf: document.querySelector("#wrap-report").textContent,
       missing: m.needsResearch,
     };
   });
+  sameCopy(result.transcript, [result.values]);
   assert.equal(result.pages, 1);
   assert.deepEqual(result.missing, []);
   for (const copy of [result.values, result.pdf]) {
@@ -339,8 +369,59 @@ test("a chosen finding stays visible when funding totals use both headline posit
     const text = [];
     ctx.fillText = (s) => text.push(s);
     await paintWrap(canvas, model);
-    return { text, chosen: model.insights[0].label };
+    return {
+      text,
+      chosen: model.insights[0].label,
+      transcript: infographicDraft(model).flatMap((s) => s.rows),
+    };
   });
+  sameCopy(labels.transcript, labels.text);
   assert.ok(labels.text.includes(labels.chosen));
   assert.ok(labels.text.includes("$6.4B") && labels.text.includes("$1.8B"));
+});
+
+test("CLI draft includes every canvas label and logo and no private review text", async (t) => {
+  const { launch } = require("../scripts/browser.cjs");
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.route(/^https?:/, (route) => route.abort());
+  await page.goto(require("url").pathToFileURL(path.join(root, "index.html")).href);
+  await page.waitForSelector("#image:enabled");
+  for (const flag of [[], ["--word-shares"], ["--bottom", "fields"]]) {
+    const result = spawnSync(
+      process.execPath,
+      ["scripts/generate.cjs", "--demo", "--draft", ...flag],
+      { cwd: root, encoding: "utf8" },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const [copy, review] = result.stdout.split("Private review notes · outside the infographic");
+    assert.match(review, /What would you keep/);
+    assert.doesNotMatch(copy, forbidden);
+    assert.match(copy, /Top five founders.*Funding[\s\S]*\$6.4B[\s\S]*\$1.8B[\s\S]*\[Footnote\]/);
+    if (flag.includes("fields")) {
+      assert.match(copy, /Field breakdown/);
+      assert.doesNotMatch(copy, /Team logos|OpenAI/);
+    } else {
+      assert.match(copy, /Team logos[\s\S]*OpenAI[\s\S]*Oracle/);
+    }
+    const rows = copy
+      .trim()
+      .split("\n")
+      .slice(1)
+      .filter((line) => line && !line.startsWith("["));
+    const drawn = await page.evaluate(async (flag) => {
+      const model = WrapModel.build(WrapData.analyze([WrapExample.data]), {
+        demo: true,
+        highlights: WrapExample.highlights,
+      });
+      WrapModel.customize(model, { wordShare: flag.includes("--word-shares"), bottom: flag[1] });
+      const canvas = document.createElement("canvas");
+      const labels = [];
+      canvas.getContext("2d").fillText = (s) => labels.push(s);
+      await paintWrap(canvas, model);
+      return labels;
+    }, flag);
+    sameCopy(rows, drawn);
+  }
 });

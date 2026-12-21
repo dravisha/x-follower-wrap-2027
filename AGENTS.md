@@ -10,20 +10,28 @@ Ask only for the missing pieces of this opening question. Use anything the user 
 
 Wait for the answer. Save questions about specific findings for after the scan. Accept any professional or creative group. For more than three, offer separate wraps from the same export. Keep personal names and handles out of shareable outputs unless the user explicitly approves naming specific public figures. Never infer sensitive personal traits.
 
-## 2. Get the profiles once
+## 2. Handle Apify setup and collection
 
-- Use an existing CSV or JSON with bios whenever possible. A file with account IDs alone lacks the descriptions needed here. Check for a previous successful collection before starting a new one.
-- For new collection, default to the **Apify API using free credits only**. Read [the Apify guide](docs/APIFY.md). Explain that Apify and a third-party actor process the public handle and profiles. Guide the user through Free signup and [limited token setup](docs/APIFY.md#2-use-the-api), including **Allow this token to access default run storages**. A balance check cannot verify dataset access. Never request a token in chat, place it in arguments or collect cookies.
-- Get the displayed follower count from X when available. Replace `COUNT` below with that number, as digits. With Python 3.10+ and `APIFY_TOKEN` set locally, check the live plan, price, remaining free credit and estimated capacity. Use `--prompt-token` in the user’s interactive terminal if needed.
+Continue directly after the opening answer. **Do not ask whether the user has a file, an Apify account, a token or a particular balance.** If they already supplied the right export or an existing run, reuse it. Check for a matching run in the current project or account to avoid duplicate charges. Respect an explicit request to skip Apify and use the [official X route](docs/X-API.md) only with approval for any charges.
+
+Use the [Apify guide](docs/APIFY.md) and **free credits only**. Tell the user that Apify and a third-party scraper process their public handle and follower profiles. Look up the follower count on X. Check the plan, pricing, remaining free credit and capacity yourself. With Python 3.10+ and an existing local `APIFY_TOKEN`, run this read-only check. Replace `COUNT` with the displayed number, or omit `--expected-followers COUNT` if unavailable.
 
 ```sh
-python3 scripts/apify.py --check-credit --expected-followers COUNT
-python3 scripts/apify.py YOUR_HANDLE --limit 0 --expected-followers COUNT --output private/followers.json
+python3 scripts/apify.py --check-credit --json --expected-followers COUNT
 ```
 
-- Show the handle, scope, estimated cost and ceiling. Respect the smallest of the user’s limit, unused Free balance and $5. Leave room for running jobs. Once authorized, add `--credit-usd BALANCE --confirm` to the second command using the checked balance and `--max-usd CAP` for a lower limit. Reuse existing authorization for the same scope and cap.
-- If the count is unknown or credits are insufficient, explain the gap. Only use `--allow-partial` after the user accepts a sample. Offer a smaller sample if credit remains, waiting for renewal, or a manual upgrade and [Console export](docs/APIFY.md#3-console-alternative-without-a-token) for local import. The script runs only on Free. Never upgrade, buy credits, start concurrent runs or automatically relaunch.
-- If a download fails, [recover the existing run](docs/APIFY.md#recover-an-existing-run-without-spending-credits-again). For users who opt out of Apify, offer an existing export or the [official X route](docs/X-API.md). Get separate approval before any X charges.
+- **If the API check succeeds**, use the returned `creditUsd`, `minimumCapUsd` and `fits`. Check the user's own cap too. A successful check cannot verify dataset access. For limited tokens, check **Allow this token to access default run storages** or use Console if unsure.
+- **If the token is missing or unusable**, open [Apify Console](https://console.apify.com/) yourself. Use the correct signed-in session or sign in on the site. If there is no account and the user has authorized signup, create an Apify Free account with their identity. Check Billing, pricing and active runs yourself. Use [Console collection](docs/APIFY.md#3-console-alternative-without-a-token) if the API is unavailable. Share no passwords, verification codes or tokens in chat. Never read cookies, add a card or enroll in a trial.
+- **If a step requires the user**, ask only for that step, such as selecting an identity, granting missing consent or completing verification on the site. Resume automatically once access works. If neither route can confirm the balance, ask for that missing detail only. A paid account or uncertain cost ceiling blocks free-only collection.
+- **Before collection**, state the scope, cost estimate and ceiling in a brief update. Use the lowest of the authorized cap, unused free credit and $5, allowing for other jobs. The README prompts authorize Free setup and collection within that limit. Reuse that permission when it applies. If a decision is missing, ask only about the uncovered scope or cost. Never assume that an account has a full $5 available.
+
+For a full API run, substitute the handle, count, checked balance and ceiling below. Start once only when the estimate fits and collection is authorized.
+
+```sh
+python3 scripts/apify.py YOUR_HANDLE --limit 0 --expected-followers COUNT --credit-usd BALANCE --max-usd CAP --output private/followers.json --confirm
+```
+
+If the count is unknown or the free balance falls short, explain the gap. Offer an explicitly accepted sample if possible, waiting for renewal or a manual paid upgrade by the user in Apify. Use `--allow-partial` only for an agreed sample. Never buy credits, change plans, run concurrent jobs or retry a collection automatically. If a download fails, [recover the original run](docs/APIFY.md#recover-an-existing-run-without-spending-credits-again).
 
 ## 3. Scan the audience before choosing a story
 
@@ -36,13 +44,23 @@ node scripts/generate.cjs --input private/followers.json --handle YOUR_HANDLE --
 
 Report the number of profiles analyzed, nonempty bios and any skipped or duplicate rows. Compare it with the displayed follower count and dataset size when available. Flag samples. An export date does not establish when anyone followed.
 
-**Show the user what you found.** Give a brief readout of the chosen groups, largest first, with percentages of nonempty bios and examples of what counted. Groups can overlap. Look for a wider discovery beyond those roles. Keep role matches separate from broad interests. Prioritize concrete accomplishments over routine keyword ratios, small count differences or descriptions of how people write their bios.
+**Compare the follower profiles in plain language.** Before asking which to feature, give one compact line per distinct group with its name, percentage of nonempty bios and a concrete finding. Start with **Follower profile groups you chose** and then **Other groups that ranked higher**. Sort each list by share. State the denominator and possible overlap once. Explain ambiguous terms. Keep professional roles separate from broad interests. For “surprise me,” start with the largest matches and use their actual labels for the research.
+
+Check [the private shortlist](docs/RESEARCH.md#investigate-people-and-accomplishments) for the original groups and the newly suggested groups using separate output paths. Look for a specific example for each, such as an employer, a credited film, a paper or a funding milestone. A preview clue is a lead. Check promising public sources before calling anything verified. If nothing checks out, label what the bios actually say and what remains open. Never fill the gap with generic keyword ratios or small numerical differences. Do not dump the raw CLI output into chat.
+
+For example, with **fictional** results, the comparison could read like this.
+
+> **You chose** Engineers (24%, three reviewed teams), Founders (11%, five companies raised $82M) and Investors (3%, two verified fund partners).
+>
+> **Another group ranks higher** Writers (15%). One wrote a prize-winning novel.
+>
+> Should the infographic feature Engineers, Founders and Investors, switch to Engineers, Writers and Founders, or use another mix?
 
 When the preview suggests a field chart, offer a pie showing the different fields in the audience. Use `--bottom fields` only for this separate, mutually exclusive breakdown. Give the coverage and keep overlapping role percentages out of the pie. For researchers, check named publications, venues and dated citation counts using the same source for each paper. Describe rankings as being among the papers checked.
 
 **Ask four or five compact questions informed by the results.** Use the preview’s prompts as a starting point. Ask fewer when evidence is sparse. Keep the visual style fixed. Skip questions the user already answered.
 
-1. If a different role ranks higher, show both lineups with shares and ask whether to keep the original groups, feature the largest matches or mix them. If “Learners” was narrowed, explain the explicit student terms and offer a specific skill or topic instead. Resolve these choices first. Never silently switch or keep a disputed lineup.
+1. If a different role ranks higher, ask one question naming both sets in full and offer a mix. Wait for the answer before asking role-specific questions. Repeat the preview with the approved selection using `--groups selected`, `--groups top` or a revised list for a mix. If “Learners” was narrowed, explain the explicit student terms and offer a specific skill or topic instead. Resolve these choices first. Never silently switch or keep a disputed lineup.
 2. Ask about public work worth checking for each group. Would the user like to see products launched, books published, research contributions or verified funding? Ask about an unexpected field or institution that came up beyond the selected groups. Ground the choices in actual leads. Skip boilerplate questions about AI mentions.
 3. Wait for replies. Adapt the remaining questions if the groups change. Reuse the same export, scan the revised choices and pursue the answers. Keep the exchange conversational.
 
@@ -65,13 +83,15 @@ Separate the total across all verified distinct companies from the top-five and 
 
 For a custom mix or reviewed research, put the agreed roles and relevant evidence in `private/highlights.json`. Preview this file again before using numbered findings. If the user adopted a different top lineup, `--groups top` omits separate financial, team and achievement sections. Recheck them against the new roles and add only relevant ones to the revised file.
 
-Use `--groups selected` to keep an agreed selection or `--groups top` to adopt the largest matches. A pending choice blocks both draft and final. The example below assumes the user kept the groups defined in the file.
+Use `--groups selected` for agreed roles or `--groups top` to adopt the largest matches. For “surprise me,” use the agreed labels in the new focus file or pass `--groups top` for the largest matches. A pending choice blocks both draft and final. The example below assumes the user kept the groups defined in the file.
 
 ```sh
 node scripts/generate.cjs --input private/followers.json --handle YOUR_HANDLE --highlights private/highlights.json --groups selected --draft
 ```
 
-Show a short, text-only outline of the proposed wrap. Lead with a memorable verified accomplishment. Give each chosen role its own supported highlight where available. Include the best wider discovery and only comparisons that add context. Offer two or three concrete alternative facts drawn from the data when available. Ask **“What would you like to keep, cut or swap?”** Wait for the user’s choice. Apply edits, show the revised content as needed, and get approval before rendering. Use the [content controls](docs/RESEARCH.md#review-and-render) for the chosen facts. Never invent a replacement to fill space.
+**Show the complete infographic as text before generating an image.** Introduce it with “Here’s the full text for your infographic, in reading order. I’ll wait for your approval before I make the image.” Present every section from `--draft` through the footnote. Use the section labels as layout guides. Include the title, handle and date, sample size, every chart label and value, ranked rows, totals and captions, any logo names or credits, and the exact footnote. Keep the X copy separate.
+
+Below the draft, clearly label optional replacements as outside the image. Offer two or three distinct, supported alternatives if available. Skip internal diagnostics. Ask **“What would you keep, cut or swap in the infographic? If it looks right, I can make the image now.”** Wait for approval. After any edit use the [content controls](docs/RESEARCH.md#review-and-render), rerun `--draft` and show the revised full text for approval. Never promise an edit the renderer does not show.
 
 **If the user is underwhelmed**, diagnose the draft before recommending a model change. Missing bios require a file check. Misclassified roles need better terms. Missing sources need verification. A model upgrade cannot fix those issues. If the evidence is sound, try a sharper angle and a concrete replacement first. If the agent is still struggling to connect or check the evidence, offer an optional second pass with a higher-reasoning GPT model in [Codex](https://developers.openai.com/codex/models/) or [Claude Opus in Claude Code](https://code.claude.com/docs/en/model-config), depending on what the user already has. Explain the specific benefit and possible cost. Do not claim one provider is universally better, switch providers without consent or send raw profiles to another service.
 

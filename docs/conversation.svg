@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
-     width="768" height="2500" viewBox="0 0 768 2500" role="img" aria-labelledby="title desc">
+     width="768" height="2605" viewBox="0 0 768 2605" role="img" aria-labelledby="title desc">
   <title id="title">How your X Follower Wrap comes together</title>
-  <desc id="desc">Choose groups, import or collect profiles, compare group sizes and decide what to investigate. Review the evidence, revise the draft and approve a PDF, infographic and two X drafts.</desc>
+  <desc id="desc">Choose follower groups. Your agent handles Apify setup and checks free credits. Compare each group’s percentage and standout finding before choosing what to investigate. Review the full infographic in text and approve it before the agent creates the image, PDF and two X drafts.</desc>
   <defs>
     <style>
       text { font-family: Arial, Helvetica, sans-serif; fill: #111; }
@@ -32,7 +32,7 @@
     <circle id="step" r="25" fill="#111"/>
   </defs>
 
-  <rect width="768" height="2500" fill="white"/>
+  <rect width="768" height="2605" fill="white"/>
   <text x="48" y="54" class="kicker">X FOLLOWER WRAP</text>
   <text x="720" y="54" text-anchor="end" class="kicker">2027</text>
   <path class="path" d="M48 79H720"/>
@@ -60,41 +60,44 @@
   <g>
     <use xlink:href="#step" x="73" y="546"/>
     <text x="73" y="554" class="number">2</text>
-    <text x="126" y="558" class="heading">Get the follower bios</text>
-    <text x="126" y="609" class="body"><tspan class="bold">Have a file?</tspan> Import your CSV or JSON.</text>
-    <text x="126" y="652" class="body"><tspan class="bold">Need a file?</tspan> Check your free Apify balance.</text>
-    <text x="126" y="687" class="body">Approve a cap within that balance, up to $5.</text>
-    <text x="126" y="730" class="body">Short on credits? Wait, take a smaller sample,</text>
-    <text x="126" y="765" class="body">or upgrade manually and import the file.</text>
+    <text x="126" y="558" class="heading">Collect your follower bios</text>
+    <text x="126" y="609" class="body">Your agent signs in to Apify or creates a free</text>
+    <text x="126" y="644" class="body">account. It checks your free API balance and</text>
+    <text x="126" y="679" class="body">collects bios within that limit, up to $5.</text>
+    <text x="126" y="730" class="body">You only step in if the agent needs help with</text>
+    <text x="126" y="765" class="body">access or there aren’t enough free credits.</text>
     <path class="path" d="M73 583V796" marker-end="url(#arrow)"/>
   </g>
 
   <g>
     <use xlink:href="#step" x="73" y="837"/>
     <text x="73" y="845" class="number">3</text>
-    <text x="126" y="849" class="heading">Compare your picks</text>
-    <text x="126" y="900" class="body">Scan the full export. Rank the groups by their</text>
-    <text x="126" y="935" class="body">share of nonempty bios, largest first.</text>
-    <path class="path" d="M73 874V966" marker-end="url(#arrow)"/>
+    <text x="126" y="849" class="heading">Compare follower groups</text>
+    <text x="126" y="900" class="body">Your agent scans all bios and ranks your</text>
+    <text x="126" y="935" class="body">chosen groups alongside any larger ones.</text>
+    <text x="126" y="970" class="body">See a percentage and a standout fact for each.</text>
+    <path class="path" d="M73 874V1001" marker-end="url(#arrow)"/>
+  </g>
+  <g transform="translate(0 35)">
     <rect x="48" y="981" width="672" height="80" fill="#111"/>
-    <text x="384" y="1031" class="decision white">Does another group rank higher?</text>
+    <text x="384" y="1031" class="decision white">Does another follower group rank higher?</text>
 
     <path class="path" d="M384 1061V1091H210V1120" marker-end="url(#arrow)"/>
     <path class="path" d="M384 1091H558V1120" marker-end="url(#arrow)"/>
     <g class="center">
       <text x="210" y="1158" class="kicker">YES</text>
-      <text x="210" y="1201" class="body">See both lists. Keep</text>
-      <text x="210" y="1235" class="body">your picks, switch to the</text>
-      <text x="210" y="1269" class="body">largest, or mix them.</text>
+      <text x="210" y="1201" class="body">Feature the follower</text>
+      <text x="210" y="1235" class="body">groups you chose, the</text>
+      <text x="210" y="1269" class="body">largest ones or a mix.</text>
       <text x="558" y="1158" class="kicker">NO</text>
-      <text x="558" y="1201" class="body">Keep your groups</text>
-      <text x="558" y="1235" class="body">and move on to</text>
-      <text x="558" y="1269" class="body">the questions.</text>
+      <text x="558" y="1201" class="body">The follower groups</text>
+      <text x="558" y="1235" class="body">you chose are already</text>
+      <text x="558" y="1269" class="body">the largest matches.</text>
     </g>
     <path class="path" d="M210 1292V1315H558V1292M384 1315V1342H73V1364" marker-end="url(#arrow)"/>
   </g>
 
-  <g>
+  <g transform="translate(0 35)">
     <use xlink:href="#step" x="73" y="1405"/>
     <text x="73" y="1413" class="number">4</text>
     <text x="126" y="1417" class="heading">Choose what to investigate</text>
@@ -104,7 +107,7 @@
     <path class="path" d="M73 1442V1550" marker-end="url(#arrow)"/>
   </g>
 
-  <g>
+  <g transform="translate(0 35)">
     <use xlink:href="#step" x="73" y="1591"/>
     <text x="73" y="1599" class="number">5</text>
     <text x="126" y="1603" class="heading">Check the evidence</text>
@@ -119,24 +122,26 @@
     <path class="path" d="M73 1628V1912" marker-end="url(#arrow)"/>
   </g>
 
-  <g>
+  <g transform="translate(0 35)">
     <use xlink:href="#step" x="73" y="1953"/>
     <text x="73" y="1961" class="number">6</text>
-    <text x="126" y="1965" class="heading">Review a short text draft</text>
-    <text x="126" y="2016" class="body">Check the highlights and 2–3 alternatives.</text>
-    <text x="126" y="2051" class="body">What would you keep, cut or swap?</text>
-    <rect x="126" y="2092" width="251" height="72" class="path"/>
-    <text x="251" y="2138" class="decision">Approved?</text>
-    <path class="path" d="M377 2128H433" marker-end="url(#arrow)"/>
-    <text x="451" y="2136" class="body"><tspan class="bold">No</tspan> · Revise draft</text>
-    <path class="path" d="M658 2128H715V1953H570" marker-end="url(#arrow)"/>
-    <path class="path" d="M251 2164V2247" marker-end="url(#arrow)"/>
-    <text x="274" y="2216" class="body bold">Yes</text>
+    <text x="126" y="1965" class="heading">Review the infographic in text</text>
+    <text x="126" y="2016" class="body">Before the image is made, read the full draft.</text>
+    <text x="126" y="2051" class="body">It covers every title, stat, chart, logo and note.</text>
+    <text x="126" y="2086" class="body">Consider 2–3 alternative facts. What would</text>
+    <text x="126" y="2121" class="body">you keep, cut or swap?</text>
+    <rect x="126" y="2162" width="251" height="72" class="path"/>
+    <text x="251" y="2208" class="decision">Approved?</text>
+    <path class="path" d="M377 2198H433" marker-end="url(#arrow)"/>
+    <text x="451" y="2206" class="body"><tspan class="bold">No</tspan> · Revise draft</text>
+    <path class="path" d="M658 2198H715V1953H631" marker-end="url(#arrow)"/>
+    <path class="path" d="M251 2234V2317" marker-end="url(#arrow)"/>
+    <text x="274" y="2286" class="body bold">Yes</text>
   </g>
 
-  <rect x="0" y="2264" width="768" height="236" fill="#111"/>
-  <text x="48" y="2329" class="heading white">Your wrap is ready</text>
-  <text x="48" y="2382" class="body white">You get a PNG infographic, a short tweet, a longer</text>
-  <text x="48" y="2417" class="body white">X draft and a one-page PDF. A second page is</text>
-  <text x="48" y="2452" class="body white">reserved for substantial research.</text>
+  <rect x="0" y="2369" width="768" height="236" fill="#111"/>
+  <text x="48" y="2434" class="heading white">Your wrap is ready</text>
+  <text x="48" y="2487" class="body white">You get a PNG infographic, a short tweet, a longer</text>
+  <text x="48" y="2522" class="body white">X draft and a one-page PDF. A second page is</text>
+  <text x="48" y="2557" class="body white">reserved for substantial research.</text>
 </svg>

@@ -14,9 +14,9 @@ The tests use invented records and mocked APIs. They never launch a scraper. The
 
 ## Check the review flow
 
-- Use a fictional file to verify that the default and `--preview` show coverage, role shares and research questions without writing results. Try `--focus "Writers, Engineers, Learners"` against a sample where another role is larger. Check that the student definition is explicit and the lineup choice comes first.
+- Use a fictional file to verify that the default and `--preview` show coverage, role shares and research questions without writing results. Try `--focus "Writers, Engineers, Learners"` against a sample where another role is larger. Check that the student definition is explicit, each role has a finding or a clear research gap, and the first question names both sets of roles.
 - When a choice is pending, check that both `--draft` and `--final` stop. Exercise `--groups selected` and `--groups top`. Only evidence for retained groups should follow a changed selection. Keep separate research out until reviewed again.
-- Check the [content controls](RESEARCH.md#review-and-render) against the numbered findings. A text-only draft should leave the filesystem untouched. Verify that the approved content survives rendering with the same options.
+- Check the [content controls](RESEARCH.md#review-and-render) against the numbered findings. A text-only draft should leave the filesystem untouched. Compare all draft rows through the footnote with the text sent to the canvas. Private notes and hidden sections must stay outside the image.
 - For a fictional research queue, check the 40-candidate maximum for `crossIndustryResearchLeads` and the exclusion of protected handles. Check that an achievement with a `group` label requires a matching follower in that group. Verify that names, handles and source links stay private. Test distinct top-five, top-ten and all-company funding totals with at least eleven fictional companies. With both teams and milestones supplied, check the default team strip and the `--bottom milestones` alternative.
 - Run the browser smoke tests with Chrome, Edge or Playwright Chromium installed. Inspect the fictional PNG, PDF and drafts. Verify descending group shares, stable ties, the one-page default and the two-page maximum for substantive reviewed research.
 

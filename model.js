@@ -21,6 +21,18 @@
     const { companyText } = bioSignals(bio);
     return brands.some(([, , pattern]) => pattern.test(companyText));
   }
+  function teamMentions(profiles, signals = profiles.map((p) => bioSignals(p.bio)), teams = []) {
+    return brands
+      .map(([key, label, pattern, size]) => ({
+        key,
+        label,
+        size,
+        count: teams.length
+          ? +teams.some((t) => t.key === key)
+          : signals.filter((s, i) => !profiles[i].protected && pattern.test(s.companyText)).length,
+      }))
+      .filter((b) => b.count);
+  }
   const num = (n) => n.toLocaleString("en-US");
   const percent = (n, d) => (d ? ((100 * n) / d).toFixed(1) + "%" : "0%");
   function money(n, lower = false) {
@@ -176,16 +188,7 @@
         list.some((r) => r.minimum),
       );
     }
-    const logos = brands
-      .map(([key, label, pattern, size]) => ({
-        key,
-        label,
-        size,
-        count: teams.length
-          ? +teams.some((t) => t.key === key)
-          : signals.filter((s, i) => !profiles[i].protected && pattern.test(s.companyText)).length,
-      }))
-      .filter((b) => b.count);
+    const logos = teamMentions(profiles, signals, teams);
     // Research coverage uses exact group membership, never a company name
     // or an occupation guessed from the account's display name.
     const missing = [];
@@ -787,6 +790,7 @@
     percent,
     num,
     hasTeamMention,
+    teamMentions,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.WrapModel = api;

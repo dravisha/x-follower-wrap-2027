@@ -11,10 +11,10 @@
     el("decisions").hidden = true;
     el("decisions").onchange = null;
   }
-  function ask(choice, model) {
+  function ask(choice, model, onSelect) {
     el("poster").hidden = true;
     el("choose").hidden = false;
-    el("question").textContent = "Which groups should I feature?";
+    el("question").textContent = "Which follower profiles should the infographic feature?";
     el("reason").textContent = choice.reason;
     el("bases").textContent =
       "Share of " +
@@ -24,50 +24,55 @@
       choice.different &&
       (model.reviewed || model.aum || model.raised || model.milestones.length)
     );
-    el("notice").textContent = "Choose the groups to feature before saving your wrap.";
-    const option = (id, heading, groups, action) => {
+    el("notice").textContent = "Compare the findings, then choose which profiles to feature.";
+    const option = (id, heading, groups) => {
       const box = document.createElement("section");
       const title = document.createElement("h3");
       title.textContent = heading;
       box.append(title);
       for (const g of groups) {
+        if (id === "top" && choice.selected.includes(g)) continue;
         const row = document.createElement("div");
         const pct = document.createElement("strong");
         pct.textContent = WrapModel.percent(g.count, model.withBio);
         const hint = document.createElement("small");
         hint.textContent = g.definition;
-        row.append(g.label, pct, hint);
+        const finding = document.createElement("small");
+        finding.className = "finding";
+        finding.textContent = g.insight;
+        row.append(g.label, pct, hint, finding);
         box.append(row);
       }
       const button = document.createElement("button");
       button.type = "button";
       button.id = id;
-      button.textContent = action;
-      button.onclick = () => show(false, id);
+      button.textContent =
+        "Feature " + new Intl.ListFormat("en").format(groups.map((g) => g.label));
+      button.onclick = () => onSelect(id);
       box.append(button);
       el("lineups").append(box);
     };
     option(
       "selected",
-      choice.narrowedStudents ? "Your groups with a narrower definition" : "Your groups",
+      choice.narrowedStudents
+        ? "Your chosen profiles with a narrower student definition"
+        : "Follower profile groups you chose",
       choice.selected,
-      choice.narrowedStudents ? "Use these groups" : "Keep my groups",
     );
-    if (choice.different)
-      option("top", "Largest groups checked", choice.top, "Use the largest groups");
+    if (choice.different) option("top", "Other follower profiles that ranked higher", choice.top);
     el("question").focus();
   }
   // Keep this step text-only. Render the chart and report only on approval.
-  function review(model, decision) {
+  function review(model) {
+    hideChoices();
     el("poster").hidden = true;
     el("choose").hidden = false;
-    el("question").textContent = "What would you keep, cut or swap?";
-    el("reason").textContent = model.themes
-      .map((g) => g.label + " " + WrapModel.percent(g.count, model.withBio))
-      .join("  ·  ");
-    el("bases").textContent =
-      "Shares use " + WrapModel.num(model.withBio) + " nonempty bios. Groups can overlap.";
-    el("notice").textContent = "Review the findings, then generate your wrap.";
+    el("question").textContent = "Review the full infographic in text";
+    el("reason").textContent =
+      "Here’s what will appear in the image, from the headline to the footnote. Section labels describe the layout.";
+    el("bases").textContent = "";
+    el("notice").textContent =
+      "Change the options to update the text. The image will be generated after approval.";
     el("review-note").hidden = true;
     const box = el("decisions");
     box.hidden = false;
@@ -77,7 +82,8 @@
       parent.append(item);
       return item;
     };
-    const draft = elText("p", "");
+    const draft = elText("div", "");
+    draft.setAttribute("aria-live", "polite");
     draft.className = "copy";
     function select(label, answers) {
       const id = "pick-" + box.children.length;
@@ -158,9 +164,6 @@
             ],
           ])
         : null;
-    if (model.milestones.length)
-      for (const row of model.milestones) elText("small", row.field + " · " + row.fact);
-    if (model.reviewed) elText("small", model.logos.map((t) => t.label).join(" · "));
     const quality = elText("details", "");
     elText("summary", "Want a stronger draft?", quality);
     elText("p", WrapModel.qualityAdvice(model), quality);
@@ -179,7 +182,7 @@
         guide,
       );
     }
-    const button = elText("button", "Generate my wrap →");
+    const button = elText("button", "Approve infographic and generate wrap →");
     button.id = "approve";
     button.type = "button";
     function picks() {
@@ -215,13 +218,19 @@
         wordShare: shares?.value === "shares",
       };
     }
+    let current;
     function update() {
-      const current = WrapModel.customize(structuredClone(model), picks());
-      draft.textContent = WrapModel.caption(current);
+      current = WrapModel.customize(structuredClone(model), picks());
+      draft.replaceChildren();
+      for (const { label, rows } of infographicDraft(current)) {
+        const section = elText("section", "", draft);
+        elText("h3", label, section);
+        for (const row of rows) elText("div", row, section);
+      }
     }
     box.onchange = update;
     update();
-    button.onclick = () => show(false, decision, picks());
+    button.onclick = () => show(false, current);
     el("question").focus();
   }
   el("edit").onclick = () => {
@@ -237,7 +246,7 @@
     el("long").disabled = el("post").disabled = el("image").disabled = true;
     el("caption").textContent = "";
     el("notice").classList.remove("error");
-    el("notice").textContent = "Generate your wrap to update the preview.";
+    el("notice").textContent = "Review your audience to update the preview.";
     el("poster").getContext("2d").clearRect(0, 0, 2048, 2560);
   }
   function save(name, blob) {
@@ -247,51 +256,66 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
-  async function show(example = false, decision, settings) {
+  async function show(example = false, approved) {
     disable();
     const ticket = version;
-    el("notice").textContent = "Reading profiles locally…";
+    el("notice").textContent = approved
+      ? "Generating your approved infographic…"
+      : "Reading profiles locally…";
     try {
-      const files = example
-        ? [WrapExample.data]
-        : await Promise.all([...el("files").files].map((f) => f.text()));
-      const props = { demo: example, handle: el("handle").value };
-      if (example) props.highlights = WrapExample.highlights;
-      else if (el("research").files.length) {
-        try {
-          props.highlights = JSON.parse(
-            (await el("research").files[0].text()).replace(/^\uFEFF/, ""),
-          );
-        } catch {
-          throw Error("Check your highlights JSON and try again.");
+      // Keep the approved model fixed, even if a source file changes on disk.
+      let model = approved;
+      if (!approved) {
+        const files = example
+          ? [WrapExample.data]
+          : await Promise.all([...el("files").files].map((f) => f.text()));
+        const props = { demo: example, handle: el("handle").value };
+        if (example) props.highlights = WrapExample.highlights;
+        else if (el("research").files.length) {
+          try {
+            props.highlights = JSON.parse(
+              (await el("research").files[0].text()).replace(/^\uFEFF/, ""),
+            );
+          } catch {
+            throw Error("Check your highlights JSON and try again.");
+          }
         }
-      }
-      const chosen = example ? [] : WrapFocus.simple(el("focus").value);
-      if (!example && chosen.length) {
-        if (props.highlights?.focus)
-          throw Error("Your research already includes groups. Clear the profile field.");
-        props.highlights = { ...props.highlights, focus: chosen };
-      }
-      if (ticket !== version) return;
-      const data = WrapData.analyze(files);
-      let model = WrapModel.build(data, props);
-      if (props.highlights?.focus) {
-        const choice = WrapChoice.inspect(data, props.highlights.focus);
-        if (choice.required && !decision) return ask(choice, model);
-        if (decision === "top" && choice.different) {
-          model = WrapModel.build(data, { ...props, highlights: { focus: choice.topFocus } });
+        const chosen = example ? [] : WrapFocus.simple(el("focus").value);
+        if (!example && chosen.length) {
+          if (props.highlights?.focus)
+            throw Error("Your research already includes groups. Clear the profile field.");
+          props.highlights = { ...props.highlights, focus: chosen };
         }
+        if (ticket !== version) return;
+        const data = WrapData.analyze(files);
+        model = WrapModel.build(data, props);
+        if (!example && props.highlights?.focus) {
+          const choice = WrapChoice.inspect(data, props.highlights.focus, model);
+          if (choice.required)
+            return ask(choice, model, (id) => {
+              if (ticket !== version) return;
+              const chosenModel =
+                id === "top" && choice.different
+                  ? WrapModel.build(data, { ...props, highlights: { focus: choice.topFocus } })
+                  : model;
+              review(chosenModel);
+            });
+        }
+        if (!example) return review(model);
       }
-      if (!example && !settings) return review(model, decision);
-      if (settings) WrapModel.customize(model, settings);
       const draft = WrapModel.caption(model);
       const art = document.createElement("canvas");
       await paintWrap(art, model);
       if (ticket !== version) return;
       const poster = el("poster");
-      if (settings) poster.scrollIntoView({ block: "nearest" });
+      if (approved) poster.scrollIntoView({ block: "nearest" });
       poster.getContext("2d").drawImage(art, 0, 0);
-      poster.setAttribute("aria-label", draft);
+      poster.setAttribute(
+        "aria-label",
+        infographicDraft(model)
+          .flatMap((s) => s.rows)
+          .join(". "),
+      );
       el("caption").textContent = draft;
       el("notice").textContent = example
         ? "Fictional demo · Choose your export to use your own data."

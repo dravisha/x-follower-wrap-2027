@@ -18,6 +18,7 @@ const {
 const demo = require("../examples/demo.js");
 
 const { questions } = require("../interview.js");
+const { infographicDraft } = require("../render.js");
 const { inspect } = require("../choice.js");
 const { launch } = require("./browser.cjs");
 
@@ -81,7 +82,7 @@ async function run() {
   let m = build(data, options);
   const preview = values.preview || (!values.demo && !values.final && !values.draft);
   if (preview || highlights?.focus || values.groups) {
-    let choice = inspect(data, highlights?.focus);
+    let choice = inspect(data, highlights?.focus, m);
     if (values.groups === "selected" && !choice.selected.length)
       throw Error("Supply a focus list in --highlights to keep the selected groups.");
     if (values.groups === "top" && (!choice.selected.length || choice.different)) {
@@ -92,7 +93,7 @@ async function run() {
           "Switched groups. Separate achievement, financial and team research is omitted. Review it against the new lineup before adding it back.",
         );
       m = build(data, { ...options, highlights: { focus: choice.topFocus } });
-      choice = inspect(data, choice.topFocus);
+      choice = inspect(data, choice.topFocus, m);
     }
     const pending = choice.required && !values.groups;
     if (preview || pending) {
@@ -118,13 +119,31 @@ async function run() {
               "  (" +
               num(g.count) +
               ")  " +
-              g.definition,
+              g.definition +
+              "\n    " +
+              g.insight,
           );
       };
-      show("Your groups", choice.selected);
-      if (choice.different || !choice.selected.length) show("Largest groups checked", choice.top);
-      if (choice.reason) console.log(choice.reason);
+      show("Follower profile groups you chose", choice.selected);
+      if (pending && choice.different)
+        show(
+          "Other follower profiles that ranked higher",
+          choice.top.filter((g) => !choice.selected.includes(g)),
+        );
+      else if (!choice.selected.length) show("Largest follower profile groups found", choice.top);
+      if (pending && choice.reason) console.log(choice.reason);
       console.log("Shares use nonempty bios. Groups can overlap. Matches reflect bio wording.");
+      if (pending) {
+        console.log("\n" + choice.question);
+        console.log(
+          choice.different
+            ? "After the user chooses, repeat --preview with --groups selected or --groups top, or revise the profile list."
+            : "After the user chooses, repeat --preview with --groups selected or revise the profile list.",
+        );
+        console.log("No files written.");
+        if (!preview) process.exitCode = 2;
+        return;
+      }
       console.log("Across the audience");
       for (const item of m.report.themes.slice(0, 3))
         console.log("  " + item.label + "  " + percent(item.count, m.withBio));
@@ -164,15 +183,12 @@ async function run() {
             ),
           );
       }
-      const prompts = questions(m, values.groups ? { ...choice, required: false } : choice);
-      if (prompts.length) console.log("\nBefore rendering");
+      const prompts = questions(m, { ...choice, required: false, decided: Boolean(values.groups) });
+      if (prompts.length) console.log("\nChoose what to investigate");
       prompts.forEach((q, i) => console.log(i + 1 + ". " + q));
-      if (pending)
-        console.log(
-          "Pass --groups selected or --groups top after the user chooses, or revise the focus file.",
-        );
-      console.log("No files written. Use --final after reviewing the findings.");
-      if (!preview && pending) process.exitCode = 2;
+      console.log(
+        "No files written. Use --draft to review the full infographic text before --final.",
+      );
       return;
     }
   }
@@ -184,36 +200,24 @@ async function run() {
     wordShare: values["word-shares"],
   });
   if (values.draft) {
-    console.log("Draft · " + num(m.total) + " profiles with " + num(m.withBio) + " nonempty bios");
-    console.log(caption(m));
-    console.log("\nGraphic");
-    console.log(m.themes.map((t) => t.label + " " + percent(t.count, m.withBio)).join(" · "));
-    if (m.raisedTen) console.log("Top ten companies · " + m.raisedTen + " in verified funding");
-    if (m.raised) console.log(m.founders.map((f) => f.label + " " + f.value).join(" · "));
-    for (const item of m.milestones) console.log(item.field + " · " + item.fact);
-    if (m.reviewed) console.log("Reviewed teams · " + m.logos.map((t) => t.label).join(", "));
-    const remaining = m.insights.slice(0, 4);
-    for (const d of remaining)
-      console.log(
-        d.group +
-          " · " +
-          d.label +
-          " · " +
-          (d.checked
-            ? num(d.count) + " verified"
-            : percent(d.count, d.base) +
-              " vs " +
-              percent(d.outside, m.withBio - d.base) +
-              " of other bios"),
-      );
+    console.log("Full infographic text preview · no image has been generated");
+    const sections = infographicDraft(m);
+    for (const { label, rows } of sections) console.log("\n[" + label + "]\n" + rows.join("\n"));
+    console.log("\nPrivate review notes · outside the infographic");
     const alternatives = [];
+    const onImage = (s) => sections.some(({ rows }) => rows.some((row) => row.startsWith(s)));
     if (m.billionCompanies)
       alternatives.push(
         num(m.billionCompanies) +
           (m.billionCompanies === 1 ? " company raised" : " companies each raised") +
           " at least $1B.",
       );
-    if (m.reviewed && m.logos.length > 2)
+    if (
+      m.reviewed &&
+      m.logos.length > 2 &&
+      !onImage("Teams in my audience") &&
+      !onImage("Ten tech teams")
+    )
       alternatives.push(
         "Team spotlight · " +
           m.logos
@@ -224,7 +228,7 @@ async function run() {
           m.logos.length +
           " reviewed teams.",
       );
-    if (m.aum && m.firms > 1) {
+    if (m.aum && m.firms > 1 && !onImage(m.aum)) {
       const { partners, directors } = m.investmentRoles;
       alternatives.push(
         "VC roles · " +
@@ -240,7 +244,7 @@ async function run() {
           " firms.",
       );
     }
-    if (m.fields.diverse)
+    if (m.fields.diverse && !onImage("Fields in my audience"))
       alternatives.push(
         "Field breakdown · " +
           m.fields.slices.map((t) => t.label + " " + percent(t.count, m.fields.total)).join(" · ") +
@@ -248,7 +252,7 @@ async function run() {
           num(m.fields.total) +
           " bios with a recognized role",
       );
-    if (m.words.length)
+    if (m.words.length && !onImage("Most common keywords"))
       alternatives.push(
         "Top terms · " +
           m.words
@@ -256,7 +260,7 @@ async function run() {
             .map((w) => w.label + " " + percent(w.count, m.withBio))
             .join(" · "),
       );
-    if (m.overlaps[0]?.count >= 5)
+    if (m.overlaps[0]?.count >= 5 && !onImage("Topics that appear together"))
       alternatives.push(
         "Shared topics · " +
           m.overlaps
@@ -265,7 +269,7 @@ async function run() {
             .map((p) => p.label + " (" + num(p.count) + ")")
             .join(" · "),
       );
-    if (m.report.themes.length && m.focus)
+    if (m.report.themes.length && m.focus && !onImage("Topics across all bios"))
       alternatives.push(
         "Broader themes · " +
           m.report.themes
@@ -276,7 +280,9 @@ async function run() {
     if (alternatives.length)
       console.log("\nOther angles to consider\n" + alternatives.slice(0, 3).join("\n"));
     console.log("\nPrivate review · " + qualityAdvice(m));
-    console.log("\nWhat would you keep, cut or swap? No files written.");
+    console.log(
+      "\nWhat would you keep, cut or swap? Approve this infographic text before generating the image. No files written.",
+    );
     return;
   }
   if (researchGaps(m)) console.warn(researchGaps(m));

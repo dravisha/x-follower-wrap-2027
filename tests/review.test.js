@@ -63,14 +63,20 @@ test("default CLI preview ranks actual matches, explains Students and invites a 
   const text = run(0, "--focus", groups);
   assert.equal(run(0, "--focus", groups, "--preview"), text);
   assert.match(text, /220 profiles.*200 nonempty bios/);
-  assert.match(text, /Engineers\s+30\.0%.*\n\s*Writers\s+20\.0%.*\n\s*Students\s+15\.0%/);
+  assert.match(text, /Engineers\s+30\.0%[\s\S]*Writers\s+20\.0%[\s\S]*Students\s+15\.0%/);
   assert.match(text, /student, undergrad, PhD candidate/);
   assert.match(text, /Founders\s+25\.0%/);
-  assert.match(text, /Keep your groups.*largest groups.*\?/);
-  assert.match(text, /Engineers.*employers.*\?/);
-  assert.match(text, /Students.*fields of study.*\?/);
+  assert.match(text, /Engineers, Writers, and Students.*Engineers, Founders, and Writers.*mix\?/);
+  assert.equal((text.match(/\?/g) || []).length, 1);
+  const confirmed = run(0, "--focus", groups, "--preview", "--groups", "selected");
+  const switched = run(0, "--focus", groups, "--preview", "--groups", "top");
+  assert.match(confirmed, /Engineers.*employers.*\?/);
+  assert.match(confirmed, /Students.*fields of study.*\?/);
+  assert.doesNotMatch(confirmed, /mix\?|Should I feature/);
+  assert.match(switched, /Founders.*company/);
+  assert.doesNotMatch(switched, /Students.*fields of study/);
   assert.match(
-    text,
+    confirmed,
     /1\. Writers.*Books.*\n\s*2\. Engineers.*Robotics.*\n\s*3\. Students.*Climate/,
   );
 });
@@ -98,7 +104,7 @@ test("draft respects the approved lineup and only asks for copy edits", (t) => {
   const largest = run(0, "--draft", "--focus", groups, "--groups", "top");
   for (const copy of [chosen, largest]) {
     assert.match(copy, /What would you keep, cut or swap\?/);
-    assert.doesNotMatch(copy, /Keep your groups.*largest groups.*\?/);
+    assert.doesNotMatch(copy, /Should I feature.*switch to.*mix\?/);
     assert.match(copy, /Engineers.*30\.0%/);
   }
   assert.match(chosen, /Students.*15\.0%/);
@@ -109,7 +115,10 @@ test("draft respects the approved lineup and only asks for copy edits", (t) => {
 test("spotlight and omissions refer to original preview numbers", (t) => {
   const run = review(t);
   const draft = ["--draft", "--focus", groups, "--groups", "selected"];
-  const promoted = run(0, ...draft, "--spotlight", "2");
+  const pie = run(0, ...draft, "--spotlight", "2", "--bottom", "fields");
+  assert.match(pie, /60\.0%.*Robotics[\s\S]*Fields in my audience/);
+  assert.doesNotMatch(pie.split("Private review notes")[0], /80\.0%/);
+  const promoted = run(0, ...draft, "--spotlight", "2", "--bottom", "comparisons");
   assert.match(promoted, /60\.0%.*Robotics[\s\S]*80\.0%/i);
   const copy = run(0, ...draft, "--spotlight", "3", "--omit", "1,2");
   assert.match(copy, /33\.3%.*Climate|Climate.*33\.3%/i);

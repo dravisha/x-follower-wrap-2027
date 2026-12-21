@@ -42,7 +42,8 @@ class NoRedirect(HTTPRedirectHandler):
 def request(path, query=None, body=None, *, pagination=None):
     token = os.environ.get("APIFY_TOKEN", "").strip()
     if not token:
-        raise Error("Set APIFY_TOKEN in your environment. Never pass a token on the command line.")
+        raise Error("No local APIFY_TOKEN. Open https://console.apify.com/ to check Free billing and "
+                    "pricing or continue in Console. Never send a token in chat. See docs/APIFY.md.")
     url = BASE + path + ("?" + urlencode(query) if query else "")
     headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
     payload = None if body is None else json.dumps(body).encode()
@@ -138,9 +139,10 @@ def active_pricing():
     return prices[1]
 
 
-def preview_credit(expected):
+def preview_credit(expected, *, as_json=False):
     credit = available_credit()
-    print(f"Apify Free balance estimate: USD {credit:.2f}. No run started.")
+    if not as_json:
+        print(f"Apify Free balance estimate: USD {credit:.2f}. No run started.")
     pricing = active_pricing()
     capacity = estimated_capacity(credit, pricing)
     if capacity is None:
@@ -148,10 +150,23 @@ def preview_credit(expected):
     start, unit = free_rates(pricing)
     if credit < Decimal(str(pricing.get("minimalMaxTotalChargeUsd") or 0)):
         capacity = 0
+    amount = minimum_cap(expected, pricing) if expected else None
+    if as_json:
+        # Allowlist only cost inputs and estimates. No account details, run IDs
+        # or raw API responses. Decimal strings preserve the checked ceiling.
+        print(json.dumps({
+            "creditUsd": f"{credit:.2f}",
+            "minimumStartupUsd": f"{start:f}",
+            "profileUsd": f"{unit:f}",
+            "capacity": capacity,
+            "expectedFollowers": expected,
+            "minimumCapUsd": f"{amount:.2f}" if amount is not None else None,
+            "fits": amount <= credit if amount is not None else None,
+        }))
+        return
     print(f"USD {unit:f} per profile and a minimum USD {start:f} startup charge. "
           f"Remaining balance covers up to {capacity:,} profiles. Actual results may be lower.")
-    if expected:
-        amount = minimum_cap(expected, pricing)
+    if amount is not None:
         print(f"Estimated minimum cap for {expected:,} profiles: USD {amount:.2f}. "
               "Leave room for higher startup fees.")
         if amount > credit:
@@ -163,7 +178,7 @@ def preview_credit(expected):
 
 def check_budget(maximum, credit, target, allow_partial):
     if credit is None or (maximum is not None and maximum > credit):
-        raise Error("Supply --credit-usd from Billing. The cap must fit within your free balance.")
+        raise Error("Supply --credit-usd from --check-credit or Billing. The cap must fit within your free balance.")
     available = available_credit()
     if maximum is None:
         maximum = min(available, credit, Decimal("5.00"))
@@ -288,14 +303,18 @@ def main(argv=None):
                         help="Accept a sample if coverage is unknown or the cap may fall short")
     parser.add_argument("--max-usd", type=cost,
                         help="Run ceiling. For --limit 0 only, defaults to remaining free credit up to USD 5")
-    parser.add_argument("--credit-usd", type=cost, help="Remaining free credits shown in Billing")
+    parser.add_argument("--credit-usd", type=cost, help="Remaining free credits from --check-credit or Billing")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--check-credit", action="store_true",
                         help="Read Free balance and Actor pricing. Never starts a run.")
+    parser.add_argument("--json", action="store_true",
+                        help="With --check-credit, print only cost and capacity estimates as JSON.")
     parser.add_argument("--prompt-token", action="store_true", help="Enter a hidden token in your own terminal")
     parser.add_argument("--run-id", help="Download an existing run without starting a new one")
     parser.add_argument("--confirm", action="store_true", help="Allow network requests")
     args = parser.parse_args(argv)
+    if args.json and not args.check_credit:
+        raise Error("Use --json only with --check-credit.")
     expected = args.expected_followers
     if expected is not None and expected <= 0:
         raise Error("Use a positive --expected-followers count.")
@@ -307,8 +326,8 @@ def main(argv=None):
     if args.check_credit:
         if args.confirm or args.allow_partial or any(value is not None for value in
                 (args.handle, args.output, args.run_id, args.limit, args.credit_usd, args.max_usd)):
-            raise Error("Use --check-credit with only --expected-followers or --prompt-token.")
-        preview_credit(expected)
+            raise Error("Use --check-credit with only --expected-followers, --json or --prompt-token.")
+        preview_credit(expected, as_json=args.json)
         return
     if not args.output:
         raise Error("Choose a new --output path ending in .json.")
@@ -376,5 +395,6 @@ if __name__ == "__main__":
         main()
     except (Error, OSError, HTTPException, KeyError, TypeError, ValueError, AttributeError, ArithmeticError, KeyboardInterrupt) as exc:
         print(str(exc) if isinstance(exc, Error) else "Stopped. Check your output path and Apify Console.", file=sys.stderr)
-        print("Check existing runs before retrying. A started run may continue and consume credits.", file=sys.stderr)
+        if "--check-credit" not in sys.argv[1:]:
+            print("Check existing runs before retrying. A started run may continue and consume credits.", file=sys.stderr)
         sys.exit(1)

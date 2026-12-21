@@ -92,15 +92,7 @@
 
   function questions(m, choice) {
     const result = [];
-    if (choice.required) {
-      result.push(
-        choice.different
-          ? "Keep your groups" +
-              (choice.narrowedStudents ? " with Students" : "") +
-              ", switch to the largest groups above, or choose a mix?"
-          : "Do you want to feature Students or explore people learning a specific skill?",
-      );
-    }
+    if (choice.required && choice.question) result.push(choice.question);
 
     const selected = choice.selected.length ? choice.selected : choice.top;
     const groups = selected.filter((g) => g.count > 0).slice(0, 3);
@@ -118,7 +110,7 @@
     const evidence = examples ? " such as " + examples : "";
     const privacy =
       "show only roles and achievements (anonymous by default) or include verified public names";
-    if (result.length === 4) {
+    if (result.length === 4 || (choice.decided && result.length === 3)) {
       result.push(
         "If I verify achievements in other fields" + evidence + ", should I " + privacy + "?",
       );

@@ -34,7 +34,10 @@ test("lineup choice comes first and leaves space for every role and a public-nam
     ),
   );
   assert.equal(prompts.length, 5);
-  assert.match(prompts[0], /Students.*largest groups/);
+  assert.match(
+    prompts[0],
+    /Engineers, Founders, and Students.*Engineers, Writers, and Founders.*mix\?/,
+  );
   assert.match(prompts[1], /Engineers.*verify current employers.*team logos.*helped build/);
   assert.match(prompts[2], /Founders.*all distinct companies.*top five or ten.*industr/);
   assert.match(prompts[3], /Students.*fields of study.*competition wins/);
