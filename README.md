@@ -1,19 +1,27 @@
-# X Follower Wrap
+# X Follower App 2027
 
 Who follows you, what do they work on, and what turns up in their bios more often than you expected? Turn your own X followers into a **black-and-white infographic and two X drafts**. Choose the profiles you care about. The layout stays the same.
 
-## Paste this into Codex or Claude Code
+## Make your own wrap
 
-Replace `@YOUR_HANDLE`. You can start here even if you’ve never used Apify.
+Replace `@YOUR_HANDLE` and paste one prompt into your coding app. You can start without an Apify account. The agent will guide you through setup. Keep tokens out of chat.
+
+### Codex
 
 ```text
-Make my X Follower Wrap from scratch for @YOUR_HANDLE.
-Clone https://github.com/dravisha/x-follower-wrap and follow AGENTS.md.
-Ask which profiles I want to dig into and what I’m curious about.
-Use the Apify API with free credits only. Help me set it up if needed.
-Show me the credit cap before running. Never ask for tokens in chat.
-Research my chosen groups and use the findings in the infographic
-and both X drafts. Keep names and raw data private. Don’t post anything.
+Clone https://github.com/dravisha/x-follower-app-2027 and follow AGENTS.md.
+Make my X wrap for @YOUR_HANDLE from scratch. Ask which profiles I want
+to dig into. Use only free Apify credits and confirm the cap with me.
+Save the infographic and both X drafts locally. Keep raw data private.
+```
+
+### Claude Code
+
+```text
+Clone https://github.com/dravisha/x-follower-app-2027 and read CLAUDE.md and AGENTS.md.
+Build my X wrap for @YOUR_HANDLE. Ask which profiles I’m curious about.
+Guide me through the Apify API using free credits only. Confirm the cap.
+Research those groups and save my infographic and both X drafts locally.
 ```
 
 The agent will ask **“Which profiles should I dig into, and what would you love to know about them?”** Give it your own groups, or ask it to suggest a few from the bios.
@@ -24,7 +32,7 @@ The agent will ask **“Which profiles should I dig into, and what would you lov
 
 **The default is [Apify’s API](docs/APIFY.md) using free credits.** [Apify Free](https://apify.com/pricing) currently includes $5 in monthly usage with no credit card required. [Create an account](https://console.apify.com/sign-up) if needed, then [set up a token](docs/APIFY.md#2-use-the-api) in your own terminal. The workflow checks the balance, caps the run, and stops if it cannot confirm the free plan. Costs and available profiles vary. An Apify actor processes your public handle and follower profiles. No X password or cookies are needed.
 
-**Already have a file?** Add “Use my existing export at [path]. Skip collection.” Or [download the ZIP](https://github.com/dravisha/x-follower-wrap/archive/refs/heads/main.zip), unzip it, open `index.html`, and choose your JSON or CSV. The preview works offline. No installs.
+**Already have a file?** Add “Use my existing export at [path]. Skip collection.” Or [download the ZIP](https://github.com/dravisha/x-follower-app-2027/archive/refs/heads/main.zip), unzip it, open `index.html`, and choose your JSON or CSV. The preview works offline. No installs.
 
 **Prefer to skip Apify?** Add “Do not use Apify.” The agent can use an existing export or the [official X API](docs/X-API.md) with your approval. X developer access and charges may apply.
 
