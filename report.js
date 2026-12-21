@@ -1,367 +1,328 @@
-// The same local, printable report serves browser users and the headless CLI.
-// Only aggregate fields reach the report. Never treat source text as HTML.
+// Print only the aggregate model. The browser and the local CLI use the same sheets.
 globalThis.WrapReport = (() => {
   const { num, percent } = WrapModel;
-  function add(target, tag, value, cls) {
+
+  function add(parent, tag, text, cls) {
     const el = document.createElement(tag);
     if (cls) el.className = cls;
-    if (value != null) el.textContent = String(value).replace(/[–—]/g, "-");
-    target.appendChild(el);
+    if (text != null) el.textContent = text;
+    parent.append(el);
     return el;
   }
   const box = (p, cls) => add(p, "div", null, cls);
-  const para = (p, s, cls) => add(p, "p", s, cls);
-  const share = (n, d) => (d ? percent(n, d) : "N/A");
-  const label = (n, singular, plural = singular + "s") => num(n) + " " + (n === 1 ? singular : plural);
-  function section(p, name) {
-    const b = box(p, "block");
-    add(b, "h2", name);
-    return b;
+  const note = (p, text) => add(p, "p", text, "note");
+  const qty = (n, unit, plural = unit + "s") => num(n) + " " + (n === 1 ? unit : plural);
+  function section(p, title, caption) {
+    const block = add(p, "section");
+    const heading = box(block, "heading");
+    add(heading, "h2", title);
+    if (caption) note(heading, caption);
+    return block;
   }
-  function metrics(p, items) {
-    const group = box(p, "metrics");
-    for (const [n, description] of items) {
-      const item = box(group, "metric");
-      add(item, "b", n);
-      add(item, "span", description);
+
+  function audience(p, m) {
+    if (!m.themes.length) return;
+    const grouped = !!m.focus;
+    const overlaps = grouped ? m.focus.overlap : m.overlaps.length;
+    const caption = "Share of nonempty bios" + (overlaps ? " · Categories overlap" : "");
+    const block = section(p, grouped ? "Selected groups" : "Top themes", caption);
+    const grid = box(block, "groups");
+    for (const item of m.themes) {
+      const group = box(grid, "group");
+      add(group, "b", percent(item.count, m.withBio));
+      add(group, "h3", item.label);
+      const def = m.focus?.sections.find((g) => g.label === item.label)?.definition;
+      note(group, qty(item.count, "bio") + (def ? " · e.g. " + def : ""));
     }
   }
-  function row(p, name, value, part, cls = "line") {
-    const r = box(p, cls);
-    add(r, "span", name);
-    add(r, "span", value, "value");
-    if (part != null) add(r, "span", part, "share");
-    return r;
-  }
-  function distribute(p, title, items, denom, head = "Term", bars = false) {
-    const b = section(p, title);
-    if (!items.length) {
-      para(b, "No matches in this sample.");
-      return b;
-    }
-    row(b, head, "Bios", "Share", "line key");
-    for (const t of items) {
-      const r = row(b, t.label, num(t.count), share(t.count, denom));
-      if (bars) {
-        const bar = document.createElement("progress");
-        bar.max = denom;
-        bar.value = t.count;
-        bar.setAttribute("aria-hidden", "true");
-        r.insertBefore(bar, r.children[1]);
+
+  // Comparisons use each group's own complement. Reviewed counts are minimums,
+  // never compared with profiles for which no source review took place.
+  function findings(p, m, compact) {
+    const items = (m.insights || []).slice(0, compact ? 1 : 3);
+    if (!items.length) return;
+    const block = section(
+      p,
+      m.themes.length === 1 ? "What sets this group apart" : "What sets these groups apart",
+    );
+    block.className = "band";
+    const measured = items.filter((d) => !d.checked);
+    if (measured.length) {
+      const row = box(block, "compare key");
+      for (const title of ["Group", "Topic", "In this group", "Other bios"])
+        add(row, "span", title);
+      const rate = (parent, n, total) => {
+        const cell = box(parent, "rate");
+        add(cell, "b", percent(n, total));
+        add(cell, "span", num(n) + " of " + num(total));
+      };
+      for (const item of measured) {
+        const line = box(block, "compare");
+        add(line, "span", item.group);
+        add(line, "span", item.label);
+        rate(line, item.count, item.base);
+        rate(line, item.outside, m.withBio - item.base);
       }
     }
-    return b;
+    for (const item of items.filter((d) => d.checked)) {
+      const line = box(block, "confirmed");
+      add(line, "span", item.group + " · " + item.label);
+      add(
+        line,
+        "span",
+        "At least " + num(item.count) + " of " + num(item.base) + " confirmed by public sources",
+      );
+    }
   }
-  function note(p, title, s) {
-    box(p, "fill");
-    const b = box(p, "method");
-    add(b, "h3", title);
-    para(b, s);
+
+  function vocabulary(p, m, compact) {
+    const words = m.words.slice(0, compact ? 3 : 5);
+    if (words.length) {
+      const chart = section(p, "Most common keywords");
+      chart.className = "chart";
+      const header = box(chart, "chart-row key");
+      for (const title of ["Word", "Bios", "Share"]) add(header, "span", title);
+      for (const item of words) {
+        const row = box(chart, "chart-row");
+        add(row, "span", item.label);
+        const bar = add(row, "progress");
+        bar.max = words[0].count;
+        bar.value = item.count;
+        bar.setAttribute("aria-hidden", "true");
+        add(row, "span", num(item.count));
+        add(row, "span", percent(item.count, m.withBio));
+      }
+    }
+    if (m.focus || compact) return;
+    const pairs = m.overlaps.filter((item) => item.count >= 2).slice(0, 3);
+    if (!pairs.length) return;
+    const block = section(p, "Themes that appear together");
+    block.className = "band";
+    for (const item of pairs) {
+      const line = box(block, "confirmed");
+      add(line, "span", item.label);
+      add(line, "span", qty(item.count, "bio") + " · " + percent(item.count, m.withBio));
+    }
   }
+
+  function teamMark(parent, item) {
+    const mark = globalThis.WrapMarks?.[item.key];
+    if (!mark) return;
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    const [x, y, right, bottom] = mark.bounds;
+    svg.setAttribute("viewBox", [x, y, right - x, bottom - y].join(" "));
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(ns, "path");
+    const op = { moveTo: "M", lineTo: "L", curveTo: "C", close: "Z" };
+    path.setAttribute("d", mark.commands.map(([k, ...v]) => op[k] + v.join(" ")).join(" "));
+    path.setAttribute("fill-rule", mark.fillMode === 0 ? "evenodd" : "nonzero");
+    svg.append(path);
+    parent.append(svg);
+  }
+
+  function achievements(p, milestones) {
+    if (!milestones.length) return;
+    const block = section(p, "Standout followers", "Reviewed roles and achievements");
+    for (const { field, fact } of milestones) {
+      const row = box(block, "credit");
+      add(row, "b", field);
+      add(row, "span", fact);
+    }
+  }
+
+  function research(p, m, separate) {
+    const vc = m.capital || m.aum;
+    const n = m.founders.length;
+    const more = m.companyCount > n && m.raisedAll;
+    if (n > 1) {
+      const ranking = section(
+        p,
+        more ? "Top five companies founded by followers" : "Companies founded by followers",
+        "Industry and funding raised",
+      );
+      for (const [i, f] of m.founders.entries()) {
+        const row = box(ranking, "funding");
+        add(row, "span", String(i + 1).padStart(2, "0"));
+        add(row, "span", f.label);
+        add(row, "b", f.value);
+      }
+    }
+    if (m.raised || vc) {
+      const facts = box(p, "band totals");
+      const amount = (value, text) => {
+        const cell = box(facts, "amount");
+        add(cell, "b", value);
+        add(cell, "span", text);
+      };
+      if (m.raised)
+        amount(
+          m.raised,
+          n === 1
+            ? "One founder’s company · " + m.founders[0].label + " · funding raised"
+            : more
+              ? "Funding across the top five companies"
+              : "Funding across " + qty(n, "company", "companies"),
+        );
+      if (vc)
+        amount(
+          vc,
+          (m.capital ? "Reported VC capital" : "Assets under management") +
+            " at " +
+            qty(m.firms, "firm"),
+        );
+    }
+    if (more)
+      add(
+        p,
+        "p",
+        "Across all " +
+          num(m.companyCount) +
+          " companies with verified funding, " +
+          "the total was " +
+          m.raisedAll +
+          "." +
+          (m.raisedTen && m.companyCount > 10
+            ? " The top ten accounted for " + m.raisedTen + "."
+            : ""),
+        "roles",
+      );
+    if (vc) {
+      const { partners, directors } = m.investmentRoles;
+      const roles = [
+        partners && qty(partners, "partner"),
+        directors && qty(directors, "managing director"),
+      ]
+        .filter(Boolean)
+        .join(" and ");
+      add(
+        p,
+        "p",
+        roles +
+          " from " +
+          (m.firms === 1 ? "this firm" : "these firms") +
+          (partners + directors === 1 ? " follows me." : " follow me."),
+        "roles",
+      );
+      if (m.capitalNote) note(p, m.capitalNote);
+    }
+    if (m.reviewed && m.logos.length) {
+      const team = section(p, "Where my followers work", "Reviewed affiliations");
+      if (separate) {
+        const grid = box(team, "marks");
+        for (const item of m.logos) {
+          const label = box(grid, "brand");
+          teamMark(label, item);
+          add(label, "span", item.label);
+        }
+      } else add(team, "p", m.logos.map((t) => t.label).join("   ·   "), "names");
+    }
+    if (m.raised || vc) {
+      const dates = m.disclosureDates;
+      const date = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
+      const when = dates.length
+        ? "Research as of " + date.format(new Date(dates.at(-1))) + ". "
+        : "";
+      const scope = m.raised ? "Funding can include rounds after a founder left. " : "";
+      const caveat =
+        vc?.endsWith("+") || m.raised?.endsWith("+") || m.raisedAll?.endsWith("+")
+          ? "A plus sign marks a lower bound."
+          : "Amounts are rounded.";
+      note(p, when + scope + "Reporting dates can differ. " + caveat);
+    }
+  }
+
   function render(m) {
     const root = document.getElementById("wrap-report");
     root.replaceChildren();
     const pages = [];
-    const N = m.withBio;
-    const page = (title, intro) => {
+    const page = (title) => {
       const p = add(root, "article", null, "sheet");
       pages.push(p);
       const header = add(p, "header");
       add(header, "span", (m.handle ? "@" + m.handle + "   /   " : "") + "X Follower Wrap");
       add(header, "span", m.demo ? "Fictional demo" : m.date);
       add(p, "h1", title);
-      para(p, intro, "lead");
       return p;
     };
-    const t = m.report.themes;
-    const first = t[0];
-    const top = first
-      ? num(first.count) +
-        " of " +
-        num(N) +
-        " nonempty bios matched the most common theme, " +
-        first.label +
-        "."
-      : "No bios matched the eight standard themes. Custom terms can reveal interests outside these categories.";
-    let p = page("Who follows me on X?", top);
-    metrics(p, [
-      [num(m.total), "Profiles analyzed"],
-      [num(N), "Profiles with a bio"],
-      [share(N, m.total), "Bio coverage"],
-    ]);
-    if (first) {
-      distribute(p, "Themes in follower bios", t, N, "Topic", true);
-      para(
-        p,
-        "A bio can match several themes. The bars show each theme’s share of all nonempty bios.",
-        "note",
-      );
-    } else {
-      distribute(p, "How long are the bios?", m.groups, N, "Length", true);
-    }
-    if (m.overlaps.length) {
-      const pair = m.overlaps[0];
-      para(
-        p,
-        "The most frequent pairing was " +
-          pair.label +
-          ". It appeared in " +
-          label(pair.count, "bio") +
-          " (" +
-          share(pair.count, N) +
-          ").",
-        "finding",
-      );
-    } else if (m.words.length) {
-      para(
-        p,
-        "“" +
-          m.words[0].label +
-          "” was the most frequent keyword. It appeared in " +
-          num(m.words[0].count) +
-          " bios.",
-        "finding",
-      );
-    }
-    note(
-      p,
-      "What the export covers",
-      num(m.total - N) +
-        " profiles had no bio. The importer merged " +
-        label(m.duplicates, "duplicate row") +
-        " and skipped " +
-        label(m.skipped, "unsuccessful row") +
-        ". " +
-        num(m.protectedCount) +
-        " profiles carried a protected flag. The sample can differ from the live follower count.",
-    );
-    const words = m.report.keywords.slice(0, 10);
-    const a = words[0],
-      b = words[1];
-    const line =
-      a && b && a.count > b.count
-        ? "“" +
-          a.label +
-          "” appeared in " +
-          num(a.count) +
-          " bios, " +
-          num(a.count - b.count) +
-          " more than “" +
-          b.label +
-          "”."
-        : a
-          ? "“" +
-            a.label +
-            "” appeared in " +
-            num(a.count) +
-            " bios. Each bio contributes at most one mention per word."
-          : "No keyword appeared in two separate bios after filtering. The breakdown below covers all available bios.";
-    p = page("What the bios say", line);
-    const cols = box(p, "columns");
-    distribute(cols, "Common keywords", words, N, "Word");
-    distribute(cols, "Overlapping themes", m.overlaps, N, "Pair");
-    const second = box(p, "columns");
-    distribute(second, "Words per bio", m.groups, N, "Length");
-    distribute(second, "Writing habits", m.writing, N, "Contains");
-    note(
-      p,
-      "How to read the counts",
-      "The median bio has " +
-        label(m.median, "word") +
-        ". Each percentage uses " +
-        label(N, "nonempty bio") +
-        ". Keyword counts exclude links, account handles and common filler words. The standard rules focus on English. A mention can describe an interest, a previous job or a current role.",
-    );
-    if (m.focus) {
-      const focus = m.focus;
-      p = page(
-        "A closer look",
-        num(focus.total) +
-          " of " +
-          num(N) +
-          " bios matched at least one selected group. " +
-          num(focus.overlap) +
-          " matched two or more.",
-      );
-      distribute(p, "Groups selected for this wrap", focus.sections, N, "Group", true);
-      if (focus.details.length) {
-        const d = section(p, "What stands out in each group");
-        const detailRow = (vals, cls) => {
-          const line = box(d, "line detail " + cls);
-          vals.forEach((txt, i) => add(line, "span", txt, ["", "", "value", "share"][i]));
-        };
-        detailRow(["Group / detail", "Matches", "In group", "Other bios"], "key");
-        for (const x of focus.details) {
-          detailRow(
-            [
-              x.group + " / " + x.label + (x.checked ? "*" : ""),
-              num(x.count) + " of " + num(x.base),
-              share(x.count, x.base),
-              x.checked ? "N/A" : share(x.outside, N - x.base),
-            ],
-            "",
-          );
-        }
-        para(
-          d,
-          "“Other bios” shows how often the same terms appear outside that group." +
-            (focus.details.some((x) => x.checked)
-              ? " *Counts from reviewed public sources are minimums."
-              : ""),
-          "note",
-        );
-      }
-      const d = focus.featured;
-      if (
-        d &&
-        !d.checked &&
-        d.base >= 30 &&
-        N - d.base >= 30 &&
-        d.group.length + d.label.length <= 38 &&
-        Math.abs(d.count / d.base - d.outside / (N - d.base)) >= 0.05
-      ) {
-        para(
-          p,
-          d.label +
-            " · " +
-            share(d.count, d.base) +
-            " in the " +
-            d.group +
-            " group, compared with " +
-            share(d.outside, N - d.base) +
-            " in the remaining bios.",
-          "finding",
-        );
-      }
-      const keys = section(p, "Keywords by group");
-      for (const g of focus.sections) {
-        const line = box(keys, "group");
-        add(line, "h3", g.label);
-        para(
-          line,
-          g.words.map((w) => w.label + " (" + num(w.count) + ")").join("    ·    ") ||
-            "No repeated keywords.",
-        );
-      }
-      note(
-        p,
-        "How groups were selected",
-        "A bio matches a group if it contains any selected term. Groups can overlap. " +
-          (focus.details.some((d) => d.automatic)
-            ? "The report highlights common keywords at least five percentage points more frequent in a group than outside it."
-            : "A detail can include several related terms. Keyword counts use individual words. Small samples can produce large percentage swings."),
-      );
-    }
-    if (m.raised || m.aum || m.logos.length) {
-      const rich = m.raised || m.aum;
-      p = page(
-        rich ? "Companies and capital" : m.reviewed ? "Teams in the audience" : "Company mentions",
-        rich
-          ? "Company funding tracks money raised by startups. Assets under management describe the investment firms represented in this sample."
-          : m.reviewed
-            ? "The research file identifies current team affiliations for followers in this export."
-            : "This comparison covers ten technology companies. Bios can mention a company for many reasons, including previous jobs or interest in a product.",
-      );
-      const values = [];
-      if (m.raised)
-        values.push([m.raised, "Funding across " + label(m.founders.length, "company", "companies")]);
-      if (m.aum) values.push([m.aum, "Assets at " + label(m.firms, "VC firm")]);
-      if (values.length) metrics(p, values);
-      if (m.raised) {
-        const fund = section(p, "Largest documented funding totals");
-        row(fund, "Industry", "Funding", null, "line key");
-        for (const f of m.founders) row(fund, f.label, f.value);
-        para(
-          fund,
-          "Each founder represents one distinct company. Funding totals can include rounds raised after a founder left.",
-          "note",
-        );
-      }
-      if (m.aum) {
-        const investors = section(p, "Investors in the sample");
-        const { partners, directors } = m.investmentRoles;
-        para(
-          investors,
-          "The sample includes " +
-            [
-              partners ? label(partners, "partner") : "",
-              directors ? label(directors, "managing director") : "",
-            ]
-              .filter(Boolean)
-              .join(" and ") +
-            ". The combined figure counts each firm’s assets once. Personal wealth and individual fund sizes are excluded.",
-        );
-      }
-      if (m.logos.length) {
-        if (m.reviewed || rich) {
-          const logos = section(
-            p,
-            m.reviewed ? "Teams with reviewed affiliations" : "Companies mentioned in bios",
-          );
-          para(
-            logos,
-            m.logos.map((t) => t.label + (m.reviewed ? "" : " (" + num(t.count) + ")")).join("   ·   "),
-            "names",
-          );
-          if (!m.reviewed)
-            para(
-              logos,
-              "These are mentions in bios without a protected flag. They do not establish employment.",
-              "note",
-            );
-        } else {
-          distribute(
-            p,
-            "Mentions by company",
-            [...m.logos].sort((a, b) => b.count - a.count),
-            N,
-            "Company",
-            true,
-          );
-          para(
-            p,
-            "Counts omit mentions in profiles flagged protected. Shares use all nonempty bios.",
-            "note",
-          );
-        }
-      }
-      const dates = m.disclosureDates;
-      const when = dates.length
-        ? "Research dates in the supplied file range from " + dates[0] + " to " + dates.at(-1) + ". "
-        : "";
-      note(
-        p,
-        m.demo ? "Fictional illustration" : "Scope of the evidence",
-        m.demo
-          ? "All amounts and affiliations here are invented to demonstrate the layout. No real follower relationships are implied."
-          : rich
-            ? (dates.length === 1 ? "Research as of " + dates[0] + ". " : when) +
-              "Figures come from the supplied research file and may reflect different reporting dates. Dollar amounts are rounded. A plus sign indicates a lower bound. Supporting links stay in the private research file."
-            : "Each organization appears once. A follow does not imply endorsement. The team list is limited to the organizations tracked in this wrap.",
-      );
-    }
-    pages.forEach((p, i) => {
-      const footer = add(p, "footer");
+    const milestones = m.milestones || [];
+    const teams = m.reviewed ? m.logos.length : 0;
+    const vc = m.capital || m.aum;
+    const sections = Number(!!m.raised) + Number(!!vc) + Number(!!teams);
+    const substantial =
+      m.founders.length >= 3 ||
+      (sections >= 2 &&
+        (m.founders.length + teams >= 4 || sections === 3 || milestones.length >= 2));
+    const separate = substantial && !!(m.themes.length || m.words.length || milestones.length);
+    const compact = !separate && (m.raised || vc);
+    const p = page("Who follows me on X?");
+    const lead =
+      m.withBio === m.total
+        ? qty(m.withBio, "follower bio") + " analyzed"
+        : qty(m.total, "profile") + " analyzed   ·   " + qty(m.withBio, "nonempty bio");
+    add(p, "p", lead, "lead");
+    audience(p, m);
+    achievements(p, milestones);
+    // Prioritize reviewed achievements and group comparisons over general keywords.
+    if (!milestones.length || (!compact && !m.insights?.length))
+      vocabulary(p, m, compact || milestones.length > 0);
+    findings(p, m, compact || (milestones.length > 0 && !separate && teams));
+    if (
+      !milestones.length &&
+      !sections &&
+      !m.themes.length &&
+      !m.words.length &&
+      !m.insights?.length
+    ) {
+      const sparse = section(p, "No recurring keywords yet");
       add(
-        footer,
-        "span",
-        m.demo
-          ? "Illustration only · All profiles and figures are fictional"
-          : "X follower analysis · " + num(m.total) + " profiles",
+        sparse,
+        "p",
+        "The English keyword search found no repeated words or standard themes. " +
+          "Try selecting a role in the language your followers use.",
       );
+    }
+
+    if (sections) {
+      const details = separate
+        ? page(vc ? "Companies and capital" : "Companies in my audience")
+        : p;
+      if (separate) details.classList.add("research");
+      research(details, m, separate);
+    }
+    pages.forEach((sheet, i) => {
+      const f = add(sheet, "footer");
+      const caveat = m.demo
+        ? "Fictional example. All profiles and research figures are invented."
+        : i === 0
+          ? milestones.length
+            ? "Roles in bios can change. The achievements above were checked against public sources."
+            : "Bio matches can reflect interests or past roles. Each word counts once per bio."
+          : m.raised && vc
+            ? "Company funding and VC capital are separate totals. Each organization counts once per total."
+            : "The figures cover only organizations with reviewed sources.";
+      add(f, "span", caveat);
       add(
-        footer,
+        f,
         "span",
         String(i + 1).padStart(2, "0") + " / " + String(pages.length).padStart(2, "0"),
       );
     });
   }
+
   function checkLayout() {
     for (const page of document.querySelectorAll("#wrap-report .sheet")) {
       if (!page.offsetHeight) continue;
       const exceeds = () =>
         page.lastElementChild.getBoundingClientRect().bottom >
-          page.getBoundingClientRect().bottom - 27 || page.scrollWidth > page.clientWidth + 1;
+          page.getBoundingClientRect().bottom - 26 || page.scrollWidth > page.clientWidth + 1;
+      page.classList.remove("roomy", "compact", "tight");
+      const footer = page.lastElementChild;
+      const space =
+        footer.getBoundingClientRect().top -
+        footer.previousElementSibling.getBoundingClientRect().bottom;
+      if (space > 195) page.classList.add("roomy");
+      if (exceeds()) page.classList.remove("roomy");
       if (exceeds()) page.classList.add("compact");
       if (exceeds()) page.classList.add("tight");
       if (exceeds()) throw Error("Report page too large. Shorten long detail labels and retry.");

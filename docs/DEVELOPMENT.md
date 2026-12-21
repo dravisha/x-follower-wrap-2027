@@ -12,7 +12,15 @@ node tests/wrap-smoke.cjs
 
 The tests use invented records and mocked APIs. They never launch a scraper. The demo renders through an installed Chrome, Edge or Playwright Chromium. To rerun it, choose a fresh folder with `node scripts/generate.cjs --demo --out private/another-demo`.
 
-The smoke tests generate a fictional wrap and a custom CSV wrap, including PDF, image, drafts and summary. They need an installed browser. The static page uses local scripts and assets. The CLI prints the same HTML report using Chromium, preserving selectable text. The command-line renderer passes only the aggregate model to a headless browser. No remote font service, analytics or AI API is needed for rendering.
+## Check the review flow
+
+- Use a fictional file to verify that the default and `--preview` show coverage, role shares and research questions without writing results. Try `--focus "Writers, Engineers, Learners"` against a sample where another role is larger. Check that the student definition is explicit and the lineup choice comes first.
+- When a choice is pending, check that both `--draft` and `--final` stop. Exercise `--groups selected` and `--groups top`. Only evidence for retained groups should follow a changed selection. Keep separate research out until reviewed again.
+- Check the [content controls](RESEARCH.md#review-and-render) against the numbered findings. A text-only draft should leave the filesystem untouched. Verify that the approved content survives rendering with the same options.
+- For a fictional research queue, check the 40-candidate maximum for `crossIndustryResearchLeads` and the exclusion of protected handles. Check that an achievement with a `group` label requires a matching follower in that group. Verify that names, handles and source links stay private. Test distinct top-five, top-ten and all-company funding totals with at least eleven fictional companies. With both teams and milestones supplied, check the default team strip and the `--bottom milestones` alternative.
+- Run the browser smoke tests with Chrome, Edge or Playwright Chromium installed. Inspect the fictional PNG, PDF and drafts. Verify descending group shares, stable ties, the one-page default and the two-page maximum for substantive reviewed research.
+
+The offline page uses local scripts and assets. The CLI passes only the aggregate model to the browser and prints the same HTML report using Chromium, preserving selectable text. Conversation prompts guide Codex and Claude Code. Rendering needs no external fonts, analytics or AI service.
 
 ## Credits
 

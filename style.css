@@ -163,3 +163,97 @@ button:disabled {
     margin-bottom: 18px;
   }
 }
+
+[hidden] {
+  display: none !important;
+}
+#choose {
+  background: white;
+  padding: clamp(24px, 4vw, 46px);
+  box-shadow: 0 5px 24px #1111;
+}
+#question {
+  margin: 0;
+  font-size: clamp(26px, 3.4vw, 39px);
+  line-height: 1.07;
+  letter-spacing: -0.05em;
+  font-weight: 555;
+}
+#question:focus {
+  outline: none;
+}
+#lineups h3 {
+  margin: 24px 0 12px;
+  letter-spacing: -0.03em;
+  font-weight: 590;
+  font-size: 21px;
+}
+#lineups section > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 12px;
+  border-top: 1px solid #ccc;
+  padding: 9px 0;
+  overflow-wrap: anywhere;
+}
+#lineups small {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+}
+#lineups button {
+  margin-top: 8px;
+  border: 1px solid #111;
+}
+#lineups button:hover {
+  background: #111;
+}
+#choose > small {
+  margin: 18px 0 0;
+}
+#choose .reset {
+  margin-top: 18px;
+}
+#decisions select {
+  background: white;
+  border: 1px solid #bbb;
+  font: inherit;
+  color: inherit;
+  width: 100%;
+  padding: 10px;
+  border-radius: 5px;
+  text-overflow: ellipsis;
+}
+#decisions .copy {
+  padding: 18px 20px;
+  white-space: pre-line;
+  background: #f3f3f1;
+  margin: 16px 0 20px;
+  color: #111;
+}
+#decisions label:has(input) {
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 460;
+  margin: 10px 0;
+}
+#decisions input {
+  width: 17px;
+  height: 17px;
+  accent-color: #111;
+}
+#approve {
+  background: #111;
+  color: #fff;
+  margin-top: 18px;
+}
+#approve:hover {
+  background: #333;
+}
+#decisions details {
+  font-size: 14px;
+}
+#decisions details p {
+  margin: 12px 0;
+}

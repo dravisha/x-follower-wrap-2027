@@ -1,10 +1,26 @@
 # Personalize the data
 
-Start with a question rather than a fixed set of professions. A writer might ask how many fellow writers run newsletters. A musician might want to find producers with studio credits. The same graphic can answer either question.
+A writer might want to know how many followers publish newsletters. A musician might care about studio credits. The graphic keeps the same monochrome style as you change the questions, evidence and findings.
+
+## Scan first
+
+Start with the handle and up to three types of followers. For a first look at the full audience, omit `--focus`. The preview is read-only and works on your existing export.
+
+```sh
+node scripts/generate.cjs --input private/followers.json --handle YOUR_HANDLE --focus "Engineers, Founders, Investors" --preview
+```
+
+**Compare the groups.** Each group shows its share of all nonempty bios, largest first. The preview also checks the roles in [the built-in vocabulary](../focus.js). If another group would outrank one you chose, it shows both sets of percentages and example matching terms. Ties favor your choices. These are the largest matches among the roles checked. A broad topic like software includes many more terms than a role like engineer.
+
+- Keep your original groups with `--groups selected`, or switch to the highest concentrations with `--groups top`. A pending choice blocks `--draft` and `--final`. To mix groups, change `--focus` or revise the highlights file and preview again.
+- Switching to a different lineup keeps details attached to retained groups. The generator sets aside separate achievement, company, investor and team research. To restore it, verify its relevance, put the adopted groups and reviewed sections in a new highlights file and preview that file.
+- The term “Learners” triggers a review. The suggested Students group counts explicit student terms such as “undergrad” or “PhD candidate.” It excludes general references to learning, exploring and machine learning. If your interest is a specific activity, use an exact phrase such as “learning Python” with an accurate label.
+
+**Choose the questions worth answering.** Look for notable work within your groups and promising leads in other industries. Broader themes and topic combinations can point you toward unexpected fields. Codex or Claude Code uses the results to ask four or five short questions about the findings, fewer when evidence is sparse. Ask for public verification, stronger examples or a closer look at a wider trend. The offline browser uses the data you provide and performs no external research.
 
 ## Choose groups and details
 
-The browser’s **Follower groups to explore** field accepts one to three comma-separated groups. Familiar group names like “Writers” have built-in synonyms in [focus.js](../focus.js). Other labels match that exact word or phrase. For more control, copy [the creative example](../examples/creative.json) to `private/highlights.json` and change the words. Leave the browser’s group field empty when the file supplies groups.
+The browser’s **Follower groups to explore** field accepts one to three comma-separated groups. Familiar group names like “Writers” have built-in synonyms in [focus.js](../focus.js). Other labels match that exact word or phrase. For more control, copy [the creative example](../examples/creative.json) to `private/highlights.json` and change the words. Leave the browser’s group field empty when the file supplies groups. In the CLI, replace `--focus` with `--highlights private/highlights.json`. Use only one of these switches.
 
 ```json
 {
@@ -22,24 +38,72 @@ The browser’s **Follower groups to explore** field accepts one to three comma-
 ```
 
 - Choose up to three groups per image and five details total. Terms match whole words or phrases, case-insensitively. Include common variants. Group labels have a 24-character limit and detail labels have a 26-character limit.
-- Each group counts bios containing **any** of its terms. A detail counts only within its group. “Newsletter” means the bio mentions one. Ownership or publication requires separate evidence.
-- Generate a private research queue. The tool skips profiles flagged protected and requires a handle. Without a focus file, it offers founder, investor and tech candidates. You can omit this step for a bio-only wrap.
+- Each group counts bios containing **any** of its terms. For a comparison, the same detail is measured inside and outside its group. “Newsletter” means the bio mentions one. Ownership or publication requires separate evidence.
+- Generate a private research queue. The tool requires an unambiguous handle and skips protected profiles. Multiple account IDs using the same handle are excluded from individual research. Without a focus file, it offers founder, investor and tech candidates. You can omit this step for a bio-only wrap.
 
 ```sh
 node scripts/shortlist.cjs --input private/followers.json --highlights private/highlights.json --out private/candidates.json
 ```
 
-Treat profiles as leads. Verify identity and current role against authoritative public sources. Prefer publisher catalogues, festival programs, official rosters, company announcements or public filings. Use only relevant public information. Keep the source ledger private. If a user requested a deep dive, do that research before finalizing the graphic.
+## Investigate people and accomplishments
+
+The private queue includes your requested groups and `crossIndustryResearchLeads`, which can contain up to 40 candidates across 10 fields. Each field has at most four candidates with a suggested verification step. A person can also appear in a selected group. These are unverified leads. Codex or Claude Code must then investigate the public evidence in two passes.
+
+1. **Check each chosen role.** Look for concrete work, like a researcher’s contribution to a published paper, an engineer’s open-source project, or a writer’s book. Confirm the identity, relevant dates and contribution with primary sources such as publisher catalogues, project credits, official rosters and company announcements.
+2. **Look outside the chosen roles.** Review the rest of the export locally for public figures and institutions in other fields, including sport, arts, science and public service. Check exact handles and official profiles to avoid fan accounts and namesakes. Distinguish a direct institutional follow from an individual’s affiliation. Neither implies endorsement.
+
+Keep protected accounts out of this research. Never upload the follower list. Show a short private preview with each verified accomplishment, why it is interesting and a supporting link. Keep a source ledger in `private/sources.md`. In the public version, describe the role and achievement anonymously unless the user explicitly approves a specific public name or handle. Avoid identifying private individuals through overly specific combinations of details.
+
+Prefer a well-sourced achievement to a generic comparison of AI mentions. If evidence is thin, leave the claim out and explain the limitation privately.
 
 To count a specific accomplishment, replace a detail’s `terms` with an `evidence` array. For example, use `{"label":"Published authors","evidence":[{"handle":"FOLLOWER","source":"HTTPS_SOURCE"}]}`. Replace both placeholders. Every handle must be a distinct follower in the group and must pass the protection check. One credible source per match is required. Keep dates and additional citations in `private/sources.md`. The program checks structure and membership. The researcher must actually read the source. Counts of confirmed matches are minimums.
 
+### Build a brief for each group
+
+Give every selected group its own line in the private review, largest group first. For each, identify **one specific accomplishment, a number that puts it in context, why it matters and the sources**. A group’s share of bios gives context about the audience. The second number should tell the reader something about the work itself.
+
+| Group | What to investigate | What to verify before sharing |
+| --- | --- | --- |
+| Actors | Highest-grossing films with a confirmed acting credit | Check the studio or film credits, then the title’s [worldwide box office](https://www.the-numbers.com/box-office-records/worldwide/all-movies/cumulative/all-time). Record release year, currency and market. Attribute the gross to the film. |
+| Musicians | Credited hits and their highest chart positions | Verify the precise performer, songwriter or producer credit with the label or release notes. Check the track’s chart history, such as the [UK Official Singles Chart](https://www.officialcharts.com/charts/singles-chart/). Identify the chart, peak rank and date. Never infer the musician’s favorite song. |
+| Investors | Which actual funds the partners manage and how large those funds are | Match current positions to official firm rosters. Check the fund name, vintage, currency and size in a closing announcement or filing. Keep a single vehicle’s size separate from firm-wide assets. |
+| Engineers | Teams represented and what members worked on | Confirm current affiliations in official team listings and contributions in release notes, repositories or project credits. Count distinct verified teams and name a contribution when disclosure is appropriate. |
+| Founders | Five or ten highest-funded companies among those verified | Check founder roles and financing disclosures. Rank distinct companies, document the subtotal for the chosen number and show overall verified funding with the company count. |
+| Other groups | A concrete result in their own field | Look for published books, official competition results, exhibition credits or comparable work. Verify the title and a useful measure, such as awards won or a tournament placing. |
+
+Use the record for the specific title, fund, team or achievement in the source ledger. The directory links above are starting points. If a group has no solid lead, check more candidates from its queue and alternative sources, then try another relevant measure. Offer a supported substitute or state what could not be verified. Never switch groups without asking. Skip weak filler and avoid borrowing an unrelated achievement from a different group.
+
+### Add verified achievements
+
+Add a `milestones` array alongside `focus` in `private/highlights.json`. Use up to three achievements from distinct followers present in the export with no protected flag. Here is a fictional example. Replace the placeholders and claim with independently verified information.
+
+```json
+{
+  "focus": [{"label": "Writers", "terms": ["writer", "author", "novelist"]}],
+  "milestones": [
+    {
+      "handle": "FOLLOWER",
+      "group": "Writers",
+      "field": "Literature",
+      "fact": "A novelist who won two national book prizes",
+      "roleSource": "HTTPS_PROFILE_SOURCE",
+      "source": "HTTPS_PRIZE_ARCHIVE"
+    }
+  ]
+}
+```
+
+For a group-specific achievement, set the optional `group` to the exact `focus` label, including case. The generator checks that the follower matches that group. Leave `group` out for a separate discovery across the wider audience. Provide genuine HTTPS URLs for both the public role and the accomplishment. Only the field (up to 22 characters) and fact (up to 64) appear in the copy. Write an anonymous, single-line description without links or handles. Review for accidental identification before sharing.
+
+When you have both verified teams and achievements, the infographic shows teams by default. Use `--bottom milestones` to feature a mix of achievements from different groups, or even a single verified award. Both can appear in the PDF and X drafts as space allows.
+
 ## Compare each group with other bios
 
-Start with the most frequent words and overlapping themes. Try a relevant detail for each group, including a link you might not expect. You can use the same detail across several groups. Keep the definition consistent throughout.
+For example, if 12 of 40 writer bios mention newsletters, that’s 30%. If 6 of the 60 remaining bios mention them, that’s 10%. The difference is 20 percentage points. The second count excludes everyone in the first group, even if they also matched another selected group.
 
-If no details are supplied, the generator looks for a standout keyword among each group’s 12 most common words. It excludes defining words and requires at least 30 bios on each side, five mentions in the group and a difference of at least five percentage points. These exploratory comparisons are prompts for closer reading.
+The generator looks for meaningful comparisons in explicit details and recurring words. It screens out words that define the group, generic phrases and trivial differences. A featured keyword comparison needs at least 30 bios on each side, five matching bios in the group and a share at least five percentage points higher than in the remaining bios. An externally verified count is a minimum. There’s no corresponding outside rate unless those profiles receive the same review.
 
-The PDF compares each detail with the bios outside that particular group. For example, if 12 of 40 writers mention newsletters, that’s 30%. If 6 of the 60 remaining bios mention them, that’s 10%. The difference is 20 percentage points. A group can overlap with other chosen groups. An externally checked accomplishment has no comparable outside rate unless the other profiles received the same review. These comparisons are descriptive and can be unstable for small groups.
+The PDF shows a short selection. Check the aggregate counts in `summary.json` after rendering. These are descriptive comparisons, and a small sample can give unstable estimates.
 
 ## Optional financial figures and logos
 
@@ -47,21 +111,51 @@ The PDF compares each detail with the bios outside that particular group. For ex
 
 | Section | Required fields in each row | What appears in the image |
 | --- | --- | --- |
-| `founders` | `handle`, `roleSource`, `company`, `space`, `fundingUSD`, `source`, `asOf` | Up to five industries ranked by verified company funding and a combined total |
+| `founders` | `handle`, `roleSource`, `company`, `space`, `fundingUSD`, `source`, `asOf` | Top five verified companies by funding, labeled by industry |
 | `investors` | `handle`, `roleSource`, `firm`, `role`, `aumUSD`, `source`, `asOf` | Combined firm-wide assets under management |
 | `teams` | `handle`, `roleSource`, `key` | Logos of teams with reviewed current roles |
 
-Use HTTPS links, whole USD amounts and ISO dates like `2025-12-31`. For disclosed lower bounds add `"minimum": true`. Use `partner` or `managing director` as the investor role. Count each company or firm once, with one representative per organization. Keep one company per founder in the ranking. Use consistent organization names so aliases cannot inflate totals. Avoid adding rounds to a lifetime total, counting a valuation as investment, or adding a single fund to its firm’s assets. Describe reporting dates and coverage privately.
+Use HTTPS links, whole USD amounts and ISO dates like `2025-12-31`. For disclosed lower bounds add `"minimum": true`. Use `partner` or `managing director` as the investor role. Count each company or firm once, with one representative per organization. Keep one company per founder in the ranking. The graphic ranks up to five companies. Use `raised` for that subtotal, `raisedTen` for the top-ten subtotal when at least ten companies are verified, and `raisedAll` for the total across all `companyCount` verified companies. Use the actual number of companies covered by each figure. The subtotals overlap, so never add them together. Use consistent organization names so aliases cannot inflate totals. Avoid adding rounds to a lifetime total, counting a valuation as investment, or adding a single fund to its firm’s assets. Describe reporting dates and coverage privately.
 
-The included team keys are `openai`, `anthropic`, `deepmind`, `microsoft` (Microsoft Research), `nvidia`, `amazon`, `mistral`, `ibm`, `netflix` and `oracle`. Without reviewed teams, a custom wrap shows group keywords. A general wrap can show explicitly labeled mentions from this ten-company list. Check for former roles, ambiguous words and false positives. A follow implies no endorsement.
+The included team keys are `openai`, `anthropic`, `deepmind`, `microsoft` (Microsoft Research), `nvidia`, `amazon`, `mistral`, `ibm`, `netflix` and `oracle`. Without reviewed teams, a custom wrap can show additional comparisons or group keywords. A general wrap can show explicitly labeled mentions from this ten-company list. Check for former roles, ambiguous words and false positives. A follow implies no endorsement.
 
-## Generate
+## When several fields stand out
+
+A pie chart can show **different fields** in the same audience. It counts each classified bio once. Related terms such as engineer and developer share one field. Multi-field profiles get their own slice. The legend shows up to four individual fields plus Other and Multiple fields. The chart states how many bios lack a recognized role and excludes those bios from the percentages. The group row above still divides by *all* nonempty bios and allows overlap.
+
+The field chart appears automatically when at least 60 bios and 20% of the bios classify, four fields each cover at least five bios and 5% of classified bios, and no slice exceeds two thirds. Reviewed teams and achievements take priority. Use `--bottom fields` to choose this panel explicitly. Review field definitions and scope before sharing. Match language describes bio text, not a verified career history.
+
+## Review and render
+
+Here is a complete example for someone who wants to keep Writers, Designers and Educators from the supplied creative example. Run the commands separately. Stop after the preview to choose the groups, then stop after the draft to review the proposed facts.
 
 ```sh
-node scripts/generate.cjs --input private/followers.json --highlights private/highlights.json --out private/final
+node scripts/generate.cjs --input private/followers.json --highlights examples/creative.json --preview
 ```
 
-Profile choices drive the first row, the detail table, statistics and both drafts. A founder ranking takes the table position when supplied. VC assets and company funding take the two large totals when supplied. The longer draft retains every group detail.
+```sh
+node scripts/generate.cjs --input private/followers.json --highlights examples/creative.json --groups selected --draft
+```
+
+**What would you keep, cut or swap?** In a conversation, ask the agent for two or three alternative facts from your data. For the CLI, choose from these options. They change the content while preserving the visual style.
+
+| Option | What it controls |
+| --- | --- |
+| `--spotlight 2` | Promote a numbered finding from the current preview, using one of the available numbers from 1 to 5. |
+| `--omit 1,3` | Drop numbered highlights. Use the original preview numbers and keep the spotlight out of this list. |
+| `--chart themes` or `--chart pairs` | Show broad topics or themes appearing together when available. A verified founder ranking takes precedence. |
+| `--bottom words` or `--bottom comparisons` | Prefer group keywords or additional supported comparisons when available. Explicit choices replace the default closing section. |
+| `--bottom milestones` or `--bottom teams` | Choose between verified achievements and reviewed team logos when both are available. |
+| `--bottom fields` | Use a pie of mutually exclusive roles instead of the other closing sections. |
+| `--word-shares` | Show the share of nonempty bios containing each word in the keyword chart. |
+
+Rerun the preview if the groups or evidence change, since the numbered findings can change too. Repeat the draft with your choices. When the content is approved, carry the same options into `--final` and choose a fresh folder.
+
+```sh
+node scripts/generate.cjs --input private/followers.json --highlights examples/creative.json --groups selected --final --out private/final
+```
+
+Review `wrap.png` and `report.pdf` against the source notes. Expect one PDF page, with a second only for substantial reviewed research. Check that the short and long X drafts use the correct groups, comparisons and totals before sharing.
 
 ## How the counts work
 

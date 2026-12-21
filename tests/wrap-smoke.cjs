@@ -30,7 +30,15 @@ function generate(t, creative) {
     );
   }
   const args = creative
-    ? ["--input", input, "--handle", "creative_demo", "--highlights", "examples/creative.json"]
+    ? [
+        "--final",
+        "--input",
+        input,
+        "--handle",
+        "creative_demo",
+        "--highlights",
+        "examples/creative.json",
+      ]
     : ["--demo"];
   const env = { ...process.env };
   delete env.X_BEARER_TOKEN;
@@ -99,7 +107,10 @@ function generate(t, creative) {
   assert.match(pdf, /^%PDF-/);
   assert.match(pdf, /%%EOF\s*$/);
   // Chromium emits one page dictionary per page. Exclude the /Pages tree node.
-  assert.ok((pdf.match(/\/Type\s*\/Page\b/g) || []).length >= 2, "Expected a multipage report");
+  assert.ok(
+    (pdf.match(/\/Type\s*\/Page\b/g) || []).length === (creative ? 1 : 2),
+    "Expected one page, or two with substantial research",
+  );
   assert.doesNotMatch(pdf, forbidden);
 }
 
@@ -138,6 +149,7 @@ test("offline UI keeps the poster, report and draft consistent when groups don't
       .setInputFiles({ name: "data.csv", mimeType: "text/csv", buffer: Buffer.from(contents) });
     await page.locator("#focus").fill(focus);
     await page.locator('button[type="submit"]').click();
+    await page.locator("#approve").click({ timeout: 5000 });
     await page.waitForSelector("#image:enabled", { timeout: 5000 });
     return page.evaluate(() => ({
       poster: window.labels.join("\n"),
@@ -148,15 +160,20 @@ test("offline UI keeps the poster, report and draft consistent when groups don't
   const disjoint = await preview("Name,Bio\nA,writer\nB,engineer", "Writers, Engineers");
   assert.match(disjoint.poster, /Share of 2 bios/);
   assert.doesNotMatch(disjoint.poster, /groups overlap/i);
-  assert.match(disjoint.post, /no bio matched more than one/i);
-  assert.match(disjoint.report, /0 matched two or more/);
+  assert.doesNotMatch(disjoint.post, /no bio matched more than one/i);
+  assert.doesNotMatch(disjoint.report, /Categories overlap/);
+  assert.match(disjoint.report, /Selected groups/);
 
   const overlapping = await preview(
     "Name,Bio\nA,writer and engineer\nB,engineer",
     "Writers, Engineers",
   );
   assert.match(overlapping.poster, /Groups overlap/);
-  assert.match(overlapping.report, /1 matched two or more/);
+  assert.match(overlapping.report, /Categories overlap/);
+  for (const text of [overlapping.poster, overlapping.report]) {
+    assert.ok(text.indexOf("Engineers") < text.indexOf("Writers"));
+    assert.doesNotMatch(text, /Inside these groups|Name a past role|Say "founding"/i);
+  }
 
   const contacts = await preview(
     "Name,Bio\nA,art@amazon.invalid\nB,Founder’s office\nC,https://example.invalid/@OpenAI",
@@ -165,4 +182,165 @@ test("offline UI keeps the poster, report and draft consistent when groups don't
   assert.doesNotMatch(contacts.poster, /Topics overlap|Amazon|OpenAI|Startups & founders/);
   assert.doesNotMatch(contacts.report, /Amazon|OpenAI|Startups & founders/);
   assert.deepEqual(failures, []);
+});
+
+test("browser withholds the graphic until lineup and draft approval and prints diverse fields", async (t) => {
+  const { launch } = require("../scripts/browser.cjs");
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.route(/^https?:/, (route) => route.abort());
+  await page.goto(require("url").pathToFileURL(path.join(root, "index.html")).href);
+  await page.waitForSelector("#image:enabled");
+  const contents = [
+    "name,bio",
+    ...[
+      "engineer",
+      "actor",
+      "singer",
+      "writer",
+      "investor",
+      "student",
+      "exploring machine learning",
+    ].flatMap((s, i) =>
+      Array.from(
+        { length: [50, 40, 30, 25, 20, 3, 20][i] },
+        (_, j) => "Test" + i + "_" + j + "," + s,
+      ),
+    ),
+  ].join("\n");
+  await page
+    .locator("#files")
+    .setInputFiles({ name: "test.csv", mimeType: "text/csv", buffer: Buffer.from(contents) });
+  await page.locator("#focus").fill("Students, Writers, Engineers");
+  await page.evaluate(() => {
+    const fillText = CanvasRenderingContext2D.prototype.fillText;
+    window.words = [];
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) {
+      window.words.push(text);
+      return fillText.call(this, text, ...rest);
+    };
+  });
+  for (const which of ["selected", "top"]) {
+    await page.locator("button[type=submit]").click();
+    await page.locator("#" + which).waitFor({ timeout: 6000 });
+    assert.match(
+      await page.locator("#lineups").textContent(),
+      /Engineers.*Writers.*Students.*Engineers.*Actors.*Musicians/,
+    );
+    assert.ok(await page.locator("#report").isDisabled());
+    await page.locator("#" + which).click();
+    await page.locator("#approve").waitFor({ timeout: 5000 });
+    assert.ok(await page.locator("#image").isDisabled());
+    assert.equal(await page.locator(".sheet").count(), 0);
+    assert.deepEqual(await page.evaluate(() => window.words), []);
+    await page.locator("#approve").click();
+    await page.waitForSelector("#image:enabled");
+    const labels = await page.evaluate(() => window.words);
+    assert.ok(labels.includes("Fields in my audience"));
+    assert.ok(labels.includes(which === "top" ? "Actors" : "Students"));
+    assert.ok(!labels.includes("Inside these groups"));
+    assert.equal(await page.locator(".sheet").count(), 1);
+    await page.evaluate(() => (window.words = []));
+  }
+});
+
+test("a creative audience gets three credited achievements and an honest field chart", async (t) => {
+  const { launch } = require("../scripts/browser.cjs");
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.route(/^https?:/, (route) => route.abort());
+  await page.goto(require("url").pathToFileURL(path.join(root, "index.html")).href);
+  await page.waitForSelector("#image:enabled");
+  const result = await page.evaluate(async () => {
+    const fields = [
+      "researcher",
+      "actor",
+      "musician",
+      "engineer",
+      "founder",
+      "artist",
+      "actor and singer",
+    ];
+    const rows = fields.flatMap((bio, i) =>
+      Array.from({ length: 20 - i }, (_, k) => ({ handle: "hidden_id_" + i + "_" + k, bio })),
+    );
+    const focus = WrapFocus.simple("Researchers, Actors, Musicians");
+    const milestones = [
+      "Co-author of an award-winning paper",
+      "Appeared in three feature films",
+      "A song reached No. 1",
+    ].map((fact, i) => ({
+      fact,
+      group: focus[i].label,
+      field: focus[i].label,
+      handle: "hidden_id_" + i + "_0",
+      roleSource: "https://source.invalid/a",
+      source: "https://source.invalid/b",
+    }));
+    const m = WrapModel.build(WrapData.analyze([JSON.stringify(rows)]), {
+      highlights: { focus, milestones },
+    });
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    const values = [];
+    const old = ctx.fillText.bind(ctx);
+    ctx.fillText = (text, ...args) => {
+      values.push(text);
+      old(text, ...args);
+    };
+    await paintWrap(canvas, m);
+    WrapReport.render(m);
+    return {
+      values: values.join(" "),
+      pages: document.querySelectorAll(".sheet").length,
+      pdf: document.querySelector("#wrap-report").textContent,
+      missing: m.needsResearch,
+    };
+  });
+  assert.equal(result.pages, 1);
+  assert.deepEqual(result.missing, []);
+  for (const copy of [result.values, result.pdf]) {
+    assert.match(copy, /award-winning paper/);
+    assert.match(copy, /feature films/);
+    assert.match(copy, /No. 1/);
+    assert.doesNotMatch(copy, forbidden);
+  }
+  assert.match(result.values, /Fields in my audience/);
+  assert.match(result.values, /Multiple fields/);
+});
+
+test("a chosen finding stays visible when funding totals use both headline positions", async (t) => {
+  const { launch } = require("../scripts/browser.cjs");
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.route(/^https?:/, (route) => route.abort());
+  await page.goto(require("url").pathToFileURL(path.join(root, "index.html")).href);
+  await page.waitForSelector("#image:enabled");
+  const labels = await page.evaluate(async () => {
+    const rows = JSON.parse(WrapExample.data);
+    for (let i = 0; i < 100; i++)
+      rows.push({
+        ...rows[0],
+        user_id: String(i + 3000),
+        screen_name: "additional" + i,
+        description: i < 50 ? "engineer robotics" : "writer books",
+      });
+    const focus = WrapFocus.simple("Engineers, Writers");
+    const model = WrapModel.build(WrapData.analyze([JSON.stringify(rows)]), {
+      demo: true,
+      highlights: { ...WrapExample.highlights, focus },
+    });
+    WrapModel.customize(model, { spotlight: "2", bottom: "comparisons" });
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    const text = [];
+    ctx.fillText = (s) => text.push(s);
+    await paintWrap(canvas, model);
+    return { text, chosen: model.insights[0].label };
+  });
+  assert.ok(labels.text.includes(labels.chosen));
+  assert.ok(labels.text.includes("$6.4B") && labels.text.includes("$1.8B"));
 });

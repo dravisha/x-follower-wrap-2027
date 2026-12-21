@@ -12,7 +12,10 @@
     <script defer src="assets/marks.js"></script>
     <script defer src="analysis.js"></script>
     <script defer src="focus.js"></script>
+    <script defer src="fields.js"></script>
     <script defer src="model.js"></script>
+    <script defer src="choice.js"></script>
+    <script defer src="interview.js"></script>
     <script defer src="examples/demo.js"></script>
     <script defer src="render.js"></script>
     <link rel="stylesheet" href="report.css" />
@@ -23,6 +26,18 @@
     <main>
       <section aria-label="Infographic preview">
         <canvas id="poster" width="2048" height="2560" aria-label="Follower wrap preview"></canvas>
+        <section id="choose" aria-labelledby="question" hidden>
+          <h2 id="question" tabindex="-1">Which groups should I feature?</h2>
+          <p id="reason"></p>
+          <div id="lineups"></div>
+          <small id="bases"></small>
+          <small id="review-note" hidden
+            >Switching groups keeps matching group details. Review separate achievements, funding
+            and teams before adding it to a new selection.</small
+          >
+          <div id="decisions" hidden></div>
+          <button id="edit" class="reset" type="button">Change my groups</button>
+        </section>
       </section>
       <aside>
         <h1>X follower wrap</h1>
@@ -42,20 +57,23 @@
           <label for="focus">Follower groups to explore <span>Optional</span></label>
           <input id="focus" placeholder="Writers, designers, educators" autocomplete="off" />
           <small
-            >Enter up to three groups, separated by commas. See how their bios compare with the rest of
-            your audience.</small
+            >Enter up to three roles, separated by commas. If another group is larger, you’ll see
+            both options before the wrap is made.</small
           >
           <details>
             <summary>Include custom research and team logos</summary>
             <label for="research">Reviewed highlights <span>JSON</span></label>
             <input type="file" id="research" accept=".json" />
-            <small>Use the research guide in the repo to verify founders, VC firms and teams.</small>
+            <small
+              >Use the research guide in the repo to verify founders, VC firms and teams.</small
+            >
           </details>
-          <button type="submit">Generate my wrap <span aria-hidden="true">→</span></button>
+          <button type="submit">Review my audience <span aria-hidden="true">→</span></button>
         </form>
         <p id="notice" role="status" aria-live="polite">Loading fictional demo…</p>
         <div class="row">
-          <button id="image" disabled>Save PNG</button><button id="post" disabled>Save X draft</button>
+          <button id="image" disabled>Save PNG</button
+          ><button id="post" disabled>Save X draft</button>
         </div>
         <details>
           <summary>Review the draft</summary>

@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="768" height="2500" viewBox="0 0 768 2500" role="img" aria-labelledby="title desc">
+  <title id="title">How your X Follower Wrap comes together</title>
+  <desc id="desc">Choose groups, import or collect profiles, compare group sizes and decide what to investigate. Review the evidence, revise the draft and approve a PDF, infographic and two X drafts.</desc>
+  <defs>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; fill: #111; }
+      .kicker { font-size: 20px; font-weight: 700; letter-spacing: 2.6px; }
+      .display { font-size: 70px; font-weight: 700; letter-spacing: -4px; }
+      .heading { font-size: 36px; font-weight: 700; letter-spacing: -1.5px; }
+      .body { font-size: 26px; letter-spacing: -.6px; }
+      .bold { font-weight: 700; }
+      .number { font-size: 23px; font-weight: 700; fill: white; text-anchor: middle; }
+      .decision { font-size: 30px; font-weight: 700; letter-spacing: -1px; text-anchor: middle; }
+      .white { fill: white; }
+      .path { fill: none; stroke: #111; stroke-width: 2.5; stroke-linejoin: round; }
+      .line { fill: none; stroke: #aaa; stroke-width: 1.5; }
+      .center { text-anchor: middle; }
+    </style>
+    <marker id="arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1l9 5-9 5" fill="none" stroke="#111" stroke-width="1.8"/>
+    </marker>
+    <ellipse id="petal" cx="48" cy="0" rx="35" ry="23" fill="none" stroke="#111" stroke-width="1.1"/>
+    <g id="arc">
+      <use xlink:href="#petal"/>
+      <use xlink:href="#petal" transform="rotate(10)"/>
+      <use xlink:href="#petal" transform="rotate(20)"/>
+      <use xlink:href="#petal" transform="rotate(30)"/>
+      <use xlink:href="#petal" transform="rotate(40)"/>
+      <use xlink:href="#petal" transform="rotate(50)"/>
+    </g>
+    <circle id="step" r="25" fill="#111"/>
+  </defs>
+
+  <rect width="768" height="2500" fill="white"/>
+  <text x="48" y="54" class="kicker">X FOLLOWER WRAP</text>
+  <text x="720" y="54" text-anchor="end" class="kicker">2027</text>
+  <path class="path" d="M48 79H720"/>
+  <text class="display" x="44" y="164">How your wrap</text>
+  <text class="display" x="44" y="233">comes together</text>
+  <g transform="translate(636 177) rotate(-27) scale(1 .76)" aria-hidden="true">
+    <use xlink:href="#arc"/>
+    <use xlink:href="#arc" transform="rotate(60)"/>
+    <use xlink:href="#arc" transform="rotate(120)"/>
+    <use xlink:href="#arc" transform="rotate(180)"/>
+    <use xlink:href="#arc" transform="rotate(240)"/>
+    <use xlink:href="#arc" transform="rotate(300)"/>
+  </g>
+
+  <g>
+    <use xlink:href="#step" x="73" y="326"/>
+    <text x="73" y="334" class="number">1</text>
+    <text x="126" y="338" class="heading">Start with two answers</text>
+    <text x="126" y="389" class="body">What’s your X handle? Which followers would</text>
+    <text x="126" y="424" class="body">you like to feature? Pick up to three groups</text>
+    <text x="126" y="459" class="body">or say “surprise me.”</text>
+    <path class="path" d="M73 363V505" marker-end="url(#arrow)"/>
+  </g>
+
+  <g>
+    <use xlink:href="#step" x="73" y="546"/>
+    <text x="73" y="554" class="number">2</text>
+    <text x="126" y="558" class="heading">Get the follower bios</text>
+    <text x="126" y="609" class="body"><tspan class="bold">Have a file?</tspan> Import your CSV or JSON.</text>
+    <text x="126" y="652" class="body"><tspan class="bold">Need a file?</tspan> Check your free Apify balance.</text>
+    <text x="126" y="687" class="body">Approve a cap within that balance, up to $5.</text>
+    <text x="126" y="730" class="body">Short on credits? Wait, take a smaller sample,</text>
+    <text x="126" y="765" class="body">or upgrade manually and import the file.</text>
+    <path class="path" d="M73 583V796" marker-end="url(#arrow)"/>
+  </g>
+
+  <g>
+    <use xlink:href="#step" x="73" y="837"/>
+    <text x="73" y="845" class="number">3</text>
+    <text x="126" y="849" class="heading">Compare your picks</text>
+    <text x="126" y="900" class="body">Scan the full export. Rank the groups by their</text>
+    <text x="126" y="935" class="body">share of nonempty bios, largest first.</text>
+    <path class="path" d="M73 874V966" marker-end="url(#arrow)"/>
+    <rect x="48" y="981" width="672" height="80" fill="#111"/>
+    <text x="384" y="1031" class="decision white">Does another group rank higher?</text>
+
+    <path class="path" d="M384 1061V1091H210V1120" marker-end="url(#arrow)"/>
+    <path class="path" d="M384 1091H558V1120" marker-end="url(#arrow)"/>
+    <g class="center">
+      <text x="210" y="1158" class="kicker">YES</text>
+      <text x="210" y="1201" class="body">See both lists. Keep</text>
+      <text x="210" y="1235" class="body">your picks, switch to the</text>
+      <text x="210" y="1269" class="body">largest, or mix them.</text>
+      <text x="558" y="1158" class="kicker">NO</text>
+      <text x="558" y="1201" class="body">Keep your groups</text>
+      <text x="558" y="1235" class="body">and move on to</text>
+      <text x="558" y="1269" class="body">the questions.</text>
+    </g>
+    <path class="path" d="M210 1292V1315H558V1292M384 1315V1342H73V1364" marker-end="url(#arrow)"/>
+  </g>
+
+  <g>
+    <use xlink:href="#step" x="73" y="1405"/>
+    <text x="73" y="1413" class="number">4</text>
+    <text x="126" y="1417" class="heading">Choose what to investigate</text>
+    <text x="126" y="1468" class="body">Answer 4–5 questions based on the findings.</text>
+    <text x="126" y="1503" class="body">For founders, would you like to see how much</text>
+    <text x="126" y="1538" class="body">their companies raised or what they built?</text>
+    <path class="path" d="M73 1442V1550" marker-end="url(#arrow)"/>
+  </g>
+
+  <g>
+    <use xlink:href="#step" x="73" y="1591"/>
+    <text x="73" y="1599" class="number">5</text>
+    <text x="126" y="1603" class="heading">Check the evidence</text>
+    <text x="126" y="1654" class="body">Your agent checks one achievement and a</text>
+    <text x="126" y="1689" class="body">number for each group, then looks for surprises</text>
+    <text x="126" y="1724" class="body">in other fields. Only verified claims make it in.</text>
+    <path class="line" d="M126 1754H720M126 1814H720M126 1874H720"/>
+    <text x="126" y="1793" class="body bold">Actors</text>
+    <text x="290" y="1793" class="body">A credited film’s worldwide gross</text>
+    <text x="126" y="1853" class="body bold">Musicians</text>
+    <text x="290" y="1853" class="body">A song’s highest chart position</text>
+    <path class="path" d="M73 1628V1912" marker-end="url(#arrow)"/>
+  </g>
+
+  <g>
+    <use xlink:href="#step" x="73" y="1953"/>
+    <text x="73" y="1961" class="number">6</text>
+    <text x="126" y="1965" class="heading">Review a short text draft</text>
+    <text x="126" y="2016" class="body">Check the highlights and 2–3 alternatives.</text>
+    <text x="126" y="2051" class="body">What would you keep, cut or swap?</text>
+    <rect x="126" y="2092" width="251" height="72" class="path"/>
+    <text x="251" y="2138" class="decision">Approved?</text>
+    <path class="path" d="M377 2128H433" marker-end="url(#arrow)"/>
+    <text x="451" y="2136" class="body"><tspan class="bold">No</tspan> · Revise draft</text>
+    <path class="path" d="M658 2128H715V1953H570" marker-end="url(#arrow)"/>
+    <path class="path" d="M251 2164V2247" marker-end="url(#arrow)"/>
+    <text x="274" y="2216" class="body bold">Yes</text>
+  </g>
+
+  <rect x="0" y="2264" width="768" height="236" fill="#111"/>
+  <text x="48" y="2329" class="heading white">Your wrap is ready</text>
+  <text x="48" y="2382" class="body white">You get a PNG infographic, a short tweet, a longer</text>
+  <text x="48" y="2417" class="body white">X draft and a one-page PDF. A second page is</text>
+  <text x="48" y="2452" class="body white">reserved for substantial research.</text>
+</svg>

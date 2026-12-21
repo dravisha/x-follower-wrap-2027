@@ -12,7 +12,9 @@
   }
 
   function founderMatch(bio) {
-    return /(?<![\p{L}\p{N}_])(?:co[ -]?)?founders?(?![\p{L}\p{N}_])/iu.test(withoutFounderOffice(bio));
+    return /(?<![\p{L}\p{N}_])(?:co[ -]?)?founders?(?![\p{L}\p{N}_])/iu.test(
+      withoutFounderOffice(bio),
+    );
   }
 
   function hasFounderTerm(text) {
@@ -108,7 +110,8 @@
       throw new Error("CSV needs a single header row with distinct column names.");
     }
     return rows.map((cells) => {
-      if (cells.length !== headers.length) throw new Error("CSV row length differs from the header.");
+      if (cells.length !== headers.length)
+        throw new Error("CSV row length differs from the header.");
       return Object.fromEntries(headers.map((header, i) => [header, cells[i]]));
     });
   }
@@ -123,8 +126,9 @@
     if (/\d{16}/.test(text)) {
       // Match a complete JSON number so fractional or exponent digits can
       // never be mistaken for a standalone integer.
-      text = text.replace(/"(?:[^"\\]|\\.)*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/g, (token) =>
-        /^\d{16,}$/.test(token) ? '"' + token + '"' : token,
+      text = text.replace(
+        /"(?:[^"\\]|\\.)*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/g,
+        (token) => (/^\d{16,}$/.test(token) ? '"' + token + '"' : token),
       );
     }
     let data;
@@ -253,6 +257,21 @@
     return [...unique.values()];
   }
 
+  // Different account IDs can share one handle across snapshots. A role
+  // citation keyed only by handle cannot safely identify either account.
+  function researchHandles(profiles) {
+    const seen = new Set(),
+      eligible = new Set();
+    for (const p of profiles) {
+      if (!p.handle) continue;
+      const key = p.handle.toLowerCase();
+      if (seen.has(key) || p.protected) eligible.delete(key);
+      else eligible.add(key);
+      seen.add(key);
+    }
+    return eligible;
+  }
+
   // Company names and genuine @handles can both be useful in a bio.
   // An email domain or a link containing the same text is neither.
   function bioSignals(text) {
@@ -283,7 +302,7 @@
 
   const byCount = ([a, x], [b, y]) => y - x || a.localeCompare(b, "en");
 
-  function rankKeywords(normalizedBios) {
+  function keywordTotals(normalizedBios) {
     const counts = new Map();
     for (const bio of normalizedBios) {
       for (const word of new Set(bio.match(/[\p{L}\p{M}\p{N}_]+/gu))) {
@@ -291,7 +310,11 @@
           counts.set(word, (counts.get(word) || 0) + 1);
       }
     }
-    return [...counts]
+    return counts;
+  }
+
+  function rankKeywords(normalizedBios) {
+    return [...keywordTotals(normalizedBios)]
       .filter(([, count]) => count >= 2)
       .sort(byCount)
       .slice(0, 12)
@@ -347,8 +370,10 @@
 
   const api = Object.freeze({
     analyze,
+    researchHandles,
     normalizeBio,
     keywordCounts,
+    keywordTotals,
     bioSignals,
     withoutFounderOffice,
     hasFounderTerm,

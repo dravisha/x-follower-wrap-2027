@@ -1,0 +1,137 @@
+// Exercise the pre-render conversation without a browser, token or network.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { spawnSync } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
+const groups = "Writers, Engineers, Learners";
+const batches = [
+  [36, "engineer robotics"],
+  [24, "engineer"],
+  [32, "writer books"],
+  [8, "writer"],
+  [10, "student climate"],
+  [20, "student"],
+  [50, "founder"],
+  [10, "machine learning"],
+  [5, "student of life"],
+  [5, "exploring"],
+  [20, ""],
+];
+
+function review(t, sample = batches) {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "wrap review "));
+  t.after(() => fs.rmSync(cwd, { force: true, recursive: true }));
+  const rows = sample.flatMap(([count, bio]) =>
+    Array.from({ length: count }, () => ({ name: "HiddenAlias", bio })),
+  );
+  rows.forEach((r, i) => (r.handle = "private_" + i));
+  const original = JSON.stringify(rows);
+  fs.writeFileSync(path.join(cwd, "data.json"), original);
+  const env = { ...process.env };
+  delete env.APIFY_TOKEN;
+  delete env.X_BEARER_TOKEN;
+  // Keep the real CLI and arguments. Fail rather than starting Chromium if a
+  // preview accidentally gets through to the final renderer.
+  const guard = [
+    'import { createRequire } from "node:module";',
+    'const browser = createRequire(process.argv[1])("./browser.cjs");',
+    'browser.launch = () => { throw Error("Unexpected browser launch"); };',
+  ].join("\n");
+  const preload = "data:text/javascript," + encodeURIComponent(guard);
+  return (expected, ...args) => {
+    const entry = path.resolve(__dirname, "../scripts/generate.cjs");
+    const result = spawnSync(
+      process.execPath,
+      ["--import", preload, entry, "--input", "data.json", "--out", "wrap", ...args],
+      { cwd, env, timeout: 10000, encoding: "utf8" },
+    );
+    assert.ifError(result.error);
+    const output = result.stdout + result.stderr;
+    assert.doesNotMatch(output, /HiddenAlias|private_\d+|Unexpected browser launch/i);
+    assert.equal(result.status, expected, output);
+    assert.deepEqual(fs.readdirSync(cwd), ["data.json"]);
+    assert.equal(fs.readFileSync(path.join(cwd, "data.json"), "utf8"), original);
+    return output;
+  };
+}
+
+test("default CLI preview ranks actual matches, explains Students and invites a choice", (t) => {
+  const run = review(t);
+  const text = run(0, "--focus", groups);
+  assert.equal(run(0, "--focus", groups, "--preview"), text);
+  assert.match(text, /220 profiles.*200 nonempty bios/);
+  assert.match(text, /Engineers\s+30\.0%.*\n\s*Writers\s+20\.0%.*\n\s*Students\s+15\.0%/);
+  assert.match(text, /student, undergrad, PhD candidate/);
+  assert.match(text, /Founders\s+25\.0%/);
+  assert.match(text, /Keep your groups.*largest groups.*\?/);
+  assert.match(text, /Engineers.*employers.*\?/);
+  assert.match(text, /Students.*fields of study.*\?/);
+  assert.match(
+    text,
+    /1\. Writers.*Books.*\n\s*2\. Engineers.*Robotics.*\n\s*3\. Students.*Climate/,
+  );
+});
+
+test("draft and final both pause for a larger unselected role or a narrowed label alone", (t) => {
+  const run = review(t);
+  const narrow = review(t, [
+    [1, "undergrad"],
+    [4, "exploring"],
+    [2, "machine learning"],
+  ]);
+  for (const mode of ["--draft", "--final"]) {
+    const larger = run(2, mode, "--focus", "Writers, Engineers, Students");
+    assert.match(larger, /Founders.*matched more bios than Students/);
+    assert.match(larger, /--groups selected.*--groups top/);
+    const renamed = narrow(2, mode, "--focus", "Learners");
+    assert.match(renamed, /Students\s+14\.3%/);
+    assert.match(renamed, /Students.*specific skill\?/);
+  }
+});
+
+test("draft respects the approved lineup and only asks for copy edits", (t) => {
+  const run = review(t);
+  const chosen = run(0, "--draft", "--focus", groups, "--groups", "selected");
+  const largest = run(0, "--draft", "--focus", groups, "--groups", "top");
+  for (const copy of [chosen, largest]) {
+    assert.match(copy, /What would you keep, cut or swap\?/);
+    assert.doesNotMatch(copy, /Keep your groups.*largest groups.*\?/);
+    assert.match(copy, /Engineers.*30\.0%/);
+  }
+  assert.match(chosen, /Students.*15\.0%/);
+  assert.match(largest, /Founders.*25\.0%/);
+  assert.doesNotMatch(largest, /Students.*15\.0%/);
+});
+
+test("spotlight and omissions refer to original preview numbers", (t) => {
+  const run = review(t);
+  const draft = ["--draft", "--focus", groups, "--groups", "selected"];
+  const promoted = run(0, ...draft, "--spotlight", "2");
+  assert.match(promoted, /60\.0%.*Robotics[\s\S]*80\.0%/i);
+  const copy = run(0, ...draft, "--spotlight", "3", "--omit", "1,2");
+  assert.match(copy, /33\.3%.*Climate|Climate.*33\.3%/i);
+  assert.doesNotMatch(copy, /80\.0%|60\.0%/);
+  for (const args of [
+    ["--spotlight", "4"],
+    ["--omit", "4"],
+    ["--spotlight", "2", "--omit", "1,2"],
+  ]) {
+    assert.match(run(1, ...draft, ...args), /highlight|spotlight|omit/i);
+  }
+});
+
+test("conflicting review modes and group definitions stop before reading a second file", (t) => {
+  const run = review(t);
+  for (const args of [
+    ["--preview", "--draft"],
+    ["--preview", "--final"],
+    ["--draft", "--final"],
+  ]) {
+    assert.match(run(1, ...args), /--preview.*--draft.*--final/);
+  }
+  const conflict = run(1, "--focus", groups, "--highlights", "missing.json");
+  assert.match(conflict, /--focus.*--highlights/);
+});

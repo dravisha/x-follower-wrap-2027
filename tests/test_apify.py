@@ -20,7 +20,7 @@ class ExportTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.out = Path(folder.name) / "private" / "demo.json"
         self.base = ["--output", str(self.out)]
-        self.command = self.base + ["sample", "--limit", "0", "--max-usd", "1"]
+        self.command = self.base + ["sample", "--limit", "0", "--expected-followers", "2", "--max-usd", "1"]
         self.confirm = self.command + ["--credit-usd", "2", "--confirm"]
         self.resume = self.base + ["--run-id", "demo", "--confirm"]
         self.run = dict(id="demo", actId=apify.ACTOR, status="SUCCEEDED", defaultDatasetId="data")
@@ -29,7 +29,14 @@ class ExportTests(unittest.TestCase):
         self.plan = dict(tier="FREE", monthlyBasePriceUsd=0, monthlyUsageCreditsUsd=5)
         self.usage = dict(limits=dict(maxMonthlyUsageUsd=5), current=dict(monthlyUsageUsd=1))
         self.actor = dict(pricingInfos=[
-            dict(startedAt="2020-01-01T00:00:00Z", pricingModel="PAY_PER_EVENT"),
+            dict(startedAt="2020-01-01T00:00:00Z", pricingModel="PAY_PER_EVENT",
+                 pricingPerEvent={"actorChargeEvents": {
+                     "apify-actor-start": {"eventPriceUsd": 0.00005},
+                     "relationship-result": {"eventTieredPricingUsd": {
+                         "FREE": {"tieredEventPriceUsd": 0.00015},
+                         "SILVER": {"tieredEventPriceUsd": 0.00009},
+                     }},
+                 }}),
             dict(startedAt="2099-01-01T00:00:00Z", pricingModel="PAY_PER_RESULT")
         ])
         block = patch.object(apify, "build_opener", side_effect=AssertionError("Unexpected network"))
@@ -59,15 +66,131 @@ class ExportTests(unittest.TestCase):
         transport.side_effect = [response(item) for item in replies]
         return transport
 
-    def test_read_balance_only(self):
+    def test_read_balance_and_free_pricing_only(self):
         out = io.StringIO()
         usage = dict(self.usage, current=dict(monthlyUsageUsd=1.009))
-        with patch.object(apify, "request", side_effect=[{"plan": self.plan}, usage]) as api, redirect_stdout(out):
-            apify.main(["--check-credit"])
+        api = self.responses([{"plan": self.plan}, usage, self.actor])
+        with redirect_stdout(out):
+            apify.main(["--check-credit", "--expected-followers", "25000"])
         self.assertIn("USD 3.99", out.getvalue())
+        self.assertIn("up to 26,599 profiles", out.getvalue())
+        self.assertIn("25,000 profiles: USD 3.76", out.getvalue())
+        self.assertIn("No run started", out.getvalue())
         self.assertIn("default run storages", out.getvalue())
-        self.assertEqual(api.call_count, 2)
+        self.assertEqual(api.call_count, 3)
+        self.assertTrue(all(call.args[0].get_method() == "GET" for call in api.call_args_list))
         self.assertFalse(self.out.exists())
+
+    def test_low_credit_shows_manual_options_without_charging(self):
+        for used in [2, 5]:
+            usage = dict(self.usage, current=dict(monthlyUsageUsd=used))
+            api = self.responses([{"plan": self.plan}, usage, self.actor])
+            with redirect_stdout(io.StringIO()) as out:
+                apify.main(["--check-credit", "--expected-followers", "25000"])
+            self.assertIn("https://apify.com/pricing", out.getvalue())
+            self.assertIn("upgrade manually", out.getvalue())
+            self.assertTrue(all(call.args[0].get_method() == "GET" for call in api.call_args_list))
+
+    def test_unlimited_requires_target_or_explicit_sample_and_confirmed_credit(self):
+        args = self.base + ["sample", "--limit", "0"]
+        with patch.object(apify, "request") as api:
+            with self.assertRaisesRegex(apify.Error, "--expected-followers"):
+                apify.main(args + ["--credit-usd", "5", "--confirm"])
+            with self.assertRaisesRegex(apify.Error, "--credit-usd"):
+                apify.main(args + ["--expected-followers", "25000", "--confirm"])
+            with self.assertRaisesRegex(apify.Error, "positive"):
+                apify.main(args + ["--expected-followers", "0"])
+            with self.assertRaisesRegex(apify.Error, "--max-usd"):
+                apify.main(self.base + ["sample", "--limit", "200"])
+            with redirect_stdout(io.StringIO()) as out:
+                apify.main(args + ["--expected-followers", "25000"])
+            self.assertIn("verified remaining Free balance, up to USD 5.00", out.getvalue())
+            api.assert_not_called()
+
+    def test_short_cap_prevents_collection_unless_partial_explicit(self):
+        args = self.base + ["sample", "--max-usd", "3", "--credit-usd", "4", "--confirm"]
+        full = args + ["--limit", "0", "--expected-followers", "25000"]
+        for command in (full, args + ["--limit", "25000"]):
+            api = self.responses([{"plan": self.plan}, self.usage, self.actor])
+            with self.assertRaisesRegex(apify.Error, r"19,999.*25,000.*3\.76.*--allow-partial"):
+                apify.main(command)
+            self.assertTrue(all(call.args[0].get_method() == "GET" for call in api.call_args_list))
+            self.assertFalse(self.out.parent.exists())
+        api = self.responses([{"plan": self.plan}, self.usage, self.actor, self.run, self.run,
+                              ([self.row], 1, 0), ([], 1, 1)])
+        with redirect_stdout(io.StringIO()) as out:
+            apify.main(full + ["--allow-partial"])
+        self.assertIn("Treat this export as a sample", out.getvalue())
+        posts = [call.args[0] for call in api.call_args_list if call.args[0].get_method() == "POST"]
+        self.assertEqual(len(posts), 1)
+        self.assertEqual(parse_qs(urlsplit(posts[0].full_url).query), {"maxTotalChargeUsd": ["3"]})
+
+    def test_full_run_uses_lower_of_declared_credit_and_checked_free_balance(self):
+        for declared, used, cap in [("5", 0, "5.00"), ("5", 1, "4.00"), ("3.80", 1, "3.80")]:
+            usage = dict(self.usage, current=dict(monthlyUsageUsd=used))
+            api = self.responses([{"plan": self.plan}, usage, self.actor, self.run, self.run,
+                                  ([self.row], 1, 0), ([], 1, 1)])
+            with redirect_stdout(io.StringIO()) as out:
+                apify.main(self.base + ["sample", "--limit", "0", "--expected-followers", "25000",
+                                        "--credit-usd", declared, "--confirm"])
+            posts = [call.args[0] for call in api.call_args_list if call.args[0].get_method() == "POST"]
+            self.assertEqual(len(posts), 1)
+            self.assertEqual(parse_qs(urlsplit(posts[0].full_url).query), {"maxTotalChargeUsd": [cap]})
+            self.assertEqual(json.loads(posts[0].data)["maxProfilesScannedPerUser"], 0)
+            self.assertEqual(json.loads(posts[0].data)["maxItemsPerUser"], 0)
+            self.assertIn("1 of 25,000", out.getvalue())
+            self.assertIn("Treat this export as a sample", out.getvalue())
+            self.out.unlink()
+
+    def test_missing_free_rate_blocks_full_and_limited_runs(self):
+        del self.actor["pricingInfos"][0]["pricingPerEvent"]
+        for args in (self.confirm, self.confirm + ["--limit", "200"]):
+            api = self.responses([{"plan": self.plan}, self.usage, self.actor])
+            with self.assertRaisesRegex(apify.Error, "Free price"):
+                apify.main(args)
+            self.assertTrue(all(call.args[0].get_method() == "GET" for call in api.call_args_list))
+
+    def test_full_export_continues_beyond_20000_with_one_approved_run(self):
+        total = 25_000
+        pages = [
+            ([dict(self.row, user_id=str(i), screen_name=f"demo_{i}")
+              for i in range(offset, min(total, offset + apify.PAGE))], total, offset)
+            for offset in range(0, total, apify.PAGE)
+        ]
+        api = self.responses([{"plan": self.plan}, self.usage, self.actor, self.run, self.run,
+                              *pages, ([], total, total)])
+        with redirect_stdout(io.StringIO()) as out:
+            apify.main(self.base + ["sample", "--limit", "0", "--expected-followers", str(total),
+                                    "--credit-usd", "4", "--confirm"])
+        self.assertEqual(sum(c.args[0].get_method() == "POST" for c in api.call_args_list), 1)
+        self.assertIn("Saved 25,000", out.getvalue())
+        self.assertNotIn("as a sample", out.getvalue())
+        self.assertEqual(len(json.loads(self.out.read_text())), total)
+
+    def test_allow_partial_cannot_waive_billing_checks(self):
+        args = self.base + ["sample", "--limit", "0", "--allow-partial", "--credit-usd", "5", "--confirm"]
+        for replies in [
+            [{"plan": dict(self.plan, tier="STARTER")}],
+            [{"plan": self.plan}, dict(self.usage, current={"monthlyUsageUsd": 5})],
+            [{"plan": self.plan}, self.usage, {"pricingInfos": []}],
+        ]:
+            api = self.responses(replies)
+            with self.assertRaises(apify.Error):
+                apify.main(args)
+            self.assertTrue(all(c.args[0].get_method() == "GET" for c in api.call_args_list))
+            self.assertFalse(self.out.exists())
+        api = self.responses([{"plan": self.plan}, self.usage, self.actor, self.run, self.run,
+                              ([self.row], 1, 0), ([], 1, 1)])
+        with redirect_stdout(io.StringIO()) as out:
+            apify.main(args)
+        self.assertIn("Treat this export as a sample", out.getvalue())
+        self.assertEqual(sum(c.args[0].get_method() == "POST" for c in api.call_args_list), 1)
+
+    def test_close_to_cap_warns_even_if_expected_count_reached(self):
+        with redirect_stdout(io.StringIO()) as out:
+            apify.coverage_notice(19997, 0, 19999, 19997, False)
+        self.assertIn("close to the estimated spending cap", out.getvalue())
+        self.assertIn("sample", out.getvalue())
 
     def test_dry_run_does_nothing(self):
         with patch.object(apify, "request") as api, redirect_stdout(io.StringIO()) as notice:
@@ -98,6 +221,64 @@ class ExportTests(unittest.TestCase):
                 apify.main(self.confirm)
         self.assertFalse(self.out.exists())
 
+    def test_capacity_uses_free_rate_and_minimum_start_fee(self):
+        events = {
+            "apify-actor-start": {"eventPriceUsd": 0.00005},
+            "relationship-result": {"eventTieredPricingUsd": {
+                "FREE": {"tieredEventPriceUsd": 0.00015},
+                "SILVER": {"tieredEventPriceUsd": 0.00009},
+            }},
+        }
+        pricing = {"pricingPerEvent": {"actorChargeEvents": events}}
+        def capacity():
+            return apify.estimated_capacity(apify.cost("3"), pricing)
+
+        self.assertEqual(capacity(), 19_999)
+        del events["relationship-result"]["eventTieredPricingUsd"]["FREE"]
+        self.assertIsNone(capacity())
+        for rate in (0, -1, None, "NaN", "Infinity"):
+            events["relationship-result"] = {"eventPriceUsd": rate}
+            self.assertIsNone(capacity())
+        self.assertIsNone(apify.estimated_capacity(apify.cost("3"), {}))
+
+    def test_cost_warning_never_changes_the_run_or_starts_another(self):
+        self.actor["pricingInfos"][0]["pricingPerEvent"] = {"actorChargeEvents": {
+            "apify-actor-start": {"eventPriceUsd": 0.01},
+            "relationship-result": {"eventPriceUsd": 0.4},
+        }}
+        rows = [self.row, dict(self.row, user_id="2")]
+        api = self.responses([{"plan": self.plan}, self.usage, self.actor, self.run, self.run,
+                              (rows, 2, 0), ([], 2, 2)])
+        with redirect_stdout(io.StringIO()) as notice:
+            apify.main(self.confirm)
+        text = notice.getvalue()
+        self.assertIn("up to 2 profiles", text)
+        self.assertIn("matches the estimated spending cap", text)
+        self.assertIn("Treat this export as a sample", text)
+        self.assertEqual(api.call_count, 7)
+        posts = [call.args[0] for call in api.call_args_list if call.args[0].get_method() == "POST"]
+        self.assertEqual(len(posts), 1)
+        self.assertEqual(json.loads(posts[0].data)["maxItemsPerUser"], 0)
+        self.assertEqual(parse_qs(urlsplit(posts[0].full_url).query), {"maxTotalChargeUsd": ["1"]})
+        self.assertEqual(len(json.loads(self.out.read_text())), 2)
+
+    def test_profile_limit_notice_only_when_reached(self):
+        self.actor["pricingInfos"][0]["pricingPerEvent"] = {"actorChargeEvents": {
+            "apify-actor-start": {"eventPriceUsd": 0.01},
+            "relationship-result": {"eventPriceUsd": 0.1},
+        }}
+        for limit in (1, 2):
+            self.responses([{"plan": self.plan}, self.usage, self.actor, self.run, self.run,
+                            ([self.row], 1, 0), ([], 1, 1)])
+            args = self.confirm.copy()
+            args[args.index("--limit") + 1] = str(limit)
+            with redirect_stdout(io.StringIO()) as notice:
+                apify.main(args)
+            self.assertEqual("reached the requested profile limit" in notice.getvalue(), limit == 1)
+            self.assertNotIn("estimated spending cap", notice.getvalue())
+            self.assertNotIn("minimum start fee", notice.getvalue())
+            self.out.unlink()
+
     @patch.object(apify, "PAGE", 2)
     def test_cap_poll_paging_and_private_fields(self):
         answers = [{"plan": self.plan}, self.usage, self.actor, self.run, dict(self.run, status="RUNNING"),
@@ -108,7 +289,8 @@ class ExportTests(unittest.TestCase):
         req = api.call_args_list[3].args[0]
         self.assertEqual(req.full_url, f"{apify.BASE}/actors/{apify.ACTOR}/runs?maxTotalChargeUsd=1")
         self.assertEqual(json.loads(req.data), dict(screenNames=["sample"], relationshipType="followers",
-                                                   maxItemsPerUser=0, includeRawUser=False))
+                                                   maxItemsPerUser=0, maxProfilesScannedPerUser=0,
+                                                   includeRawUser=False))
         rows = json.loads(self.out.read_text())
         self.assertEqual(len(rows), 3)
         self.assertNotIn("extra", rows[0])
@@ -128,7 +310,9 @@ class ExportTests(unittest.TestCase):
                 apify.main(self.resume)
             self.assertFalse(self.out.exists())
         api = self.responses([self.run, ([self.row], 1, 0), ([], 1, 1)])
-        apify.main(self.resume)
+        with redirect_stdout(io.StringIO()) as notice:
+            apify.main(self.resume)
+        self.assertNotIn("sample", notice.getvalue())
         self.assertTrue(all(call.args[0].get_method() == "GET" for call in api.call_args_list))
 
     def test_reduced_page_cap_saves_all_twelve(self):

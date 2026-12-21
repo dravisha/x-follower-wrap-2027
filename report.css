@@ -8,13 +8,14 @@
   size: letter portrait;
   margin: 0;
 }
+
 @media print {
   html,
   body {
-    padding: 0;
     margin: 0;
-    background: #fff;
+    padding: 0;
     color: #111;
+    background: #fff;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
@@ -27,277 +28,328 @@
     font-variant-numeric: tabular-nums;
   }
   .sheet {
-    position: relative;
+    --gap: 34px;
+    --pad: 22px;
+    --row: 36px;
+    --type: 16px;
+    --large: 46px;
     display: flex;
     flex-direction: column;
     width: 816px;
     height: 1055px;
-    padding: 45px 56px 37px;
+    padding: 44px 54px 35px;
     break-after: page;
     break-inside: avoid;
+    font-size: var(--type);
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
   }
   .sheet:last-child {
     break-after: auto;
   }
+  .sheet > * {
+    flex-shrink: 0;
+  }
+  .sheet h1,
+  .sheet h2,
+  .sheet h3,
+  .sheet p {
+    margin: 0;
+  }
   .sheet header,
-  .sheet footer {
+  .sheet footer,
+  .sheet .heading,
+  .sheet .confirmed {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     justify-content: space-between;
-    line-height: 1.3;
-    font-size: 14px;
-    letter-spacing: -0.015em;
+    gap: 16px;
   }
   .sheet header {
     border-bottom: 2px solid #111;
-    padding-bottom: 16px;
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 610;
+    padding-bottom: 14px;
   }
   .sheet footer {
     margin-top: auto;
     border-top: 1px solid #777;
     padding-top: 13px;
     color: #555;
-  }
-  .sheet h1 {
-    font-size: 49px;
-    letter-spacing: -0.06em;
-    font-weight: 555;
-    line-height: 1.09;
-    margin: 32px 0 10px;
-  }
-  .sheet h2 {
-    font-size: 23px;
-    font-weight: 570;
-    letter-spacing: -0.04em;
-    line-height: 1.15;
-    margin: 0 0 12px;
-  }
-  .sheet h3 {
-    margin: 0 0 6px;
-    font-size: 17px;
-    font-weight: 590;
-  }
-  .sheet p {
-    font-size: 15px;
-    color: #393939;
-    line-height: 1.44;
-    margin: 0;
-    text-wrap: pretty;
+    font-size: 13px;
     letter-spacing: -0.01em;
   }
-  .sheet .lead {
-    font-size: 18px;
-    line-height: 1.38;
-    letter-spacing: -0.022em;
+  .sheet footer span:last-child {
+    white-space: nowrap;
   }
-  .sheet .metrics {
-    display: flex;
-    gap: 24px;
-    padding: 20px 0 18px;
-    border-bottom: 1px solid #111;
+  .sheet > :nth-last-child(2) {
+    margin-bottom: 15px;
+  }
+  .sheet h1 {
+    margin: var(--gap) 0 8px;
+    font-size: calc(var(--large) + 7px);
+    line-height: 1.04;
+    letter-spacing: -0.061em;
+  }
+  .sheet h2 {
+    font-size: 1.47em;
+    font-weight: 590;
+    letter-spacing: -0.043em;
+  }
+  .sheet h3 {
+    font-size: 1.16em;
+    font-weight: 570;
+    letter-spacing: -0.03em;
+  }
+  .sheet .note,
+  .sheet .key,
+  .sheet .rate span {
+    color: #555;
+    font-size: 14px;
+    line-height: 1.4;
+    letter-spacing: -0.01em;
+  }
+  .sheet .lead,
+  .sheet .names,
+  .sheet .roles {
+    font-size: 1.14em;
+    letter-spacing: -0.025em;
+    color: #333;
+  }
+  .sheet .heading {
+    margin-bottom: 12px;
+  }
+  .sheet .heading .note {
+    text-align: right;
+  }
+  .sheet > section,
+  .sheet .band {
+    margin-top: var(--gap);
+  }
+  .sheet > section:first-of-type:not(.band) {
     border-top: 1px solid #111;
-    margin-top: 26px;
+    padding-top: var(--pad);
   }
-  .sheet .metric {
-    flex: 1;
-    min-width: 0;
-  }
-  .sheet .metric b {
-    display: block;
-    font-weight: 515;
-    line-height: 1.05;
-    font-size: 42px;
-    letter-spacing: -0.055em;
-  }
-  .sheet .metric span {
-    display: block;
-    font-size: 15px;
-    margin-top: 8px;
-    line-height: 1.25;
-  }
-  .sheet .block,
-  .sheet .columns {
-    margin-top: 29px;
-  }
-  .sheet .columns {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    column-gap: 38px;
-  }
-  .sheet .columns .block {
-    margin: 0;
-    min-width: 0;
-  }
-  .sheet .line {
+  .sheet .groups,
+  .sheet .totals {
     display: flex;
-    align-items: center;
-    gap: 10px;
-    border-top: 1px solid #d7d7d7;
-    min-height: 35px;
-    font-size: 15px;
-    letter-spacing: -0.018em;
-    line-height: 1.18;
-    padding: 5px 0;
+    gap: 0;
   }
-  .sheet .line > * {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .sheet .line > span:first-child {
+  .sheet .groups > *,
+  .sheet .totals > * {
     flex: 1;
+    min-width: 0;
   }
-  .sheet .line .value {
-    font-weight: 555;
+  .sheet .group,
+  .sheet .totals .amount {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .sheet .group:not(:last-child),
+  .sheet .totals .amount:not(:last-child) {
+    border-right: 1px solid #ccc;
+    padding-right: 16px;
+    margin-right: 16px;
+  }
+  .sheet .group b,
+  .sheet .amount b {
+    font-weight: 530;
+    font-size: var(--large);
+    letter-spacing: -0.065em;
+    line-height: 1.08;
+    font-variant-numeric: proportional-nums;
+  }
+  .sheet .chart {
+    border-top: 1px solid #111;
+    padding-top: var(--pad);
+  }
+  .sheet .chart-row,
+  .sheet .funding,
+  .sheet .compare {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) 96px 76px;
+    align-items: center;
+    gap: 12px;
+    min-height: var(--row);
+    border-top: 1px solid #d2d2d2;
+    padding: 4px 0;
+  }
+  .sheet .chart-row > :nth-last-child(-n + 2),
+  .sheet .compare > :nth-last-child(-n + 2),
+  .sheet .confirmed > :last-child {
     text-align: right;
-    width: 78px;
   }
-  .sheet .line .share {
-    color: #505050;
-    width: 60px;
-    text-align: right;
+  .sheet .chart-row.key > :first-child {
+    grid-column: span 2;
   }
-  .sheet .line progress {
-    width: 34%;
-    height: 9px;
+  .sheet .chart-row:not(.key) > :last-child {
+    font-weight: 575;
+  }
+  .sheet progress {
     appearance: none;
+    width: 100%;
+    height: 9px;
     border: 0;
-    background: #eee;
+    background: transparent;
   }
   .sheet progress::-webkit-progress-bar {
-    background: #eee;
+    background: transparent;
   }
   .sheet progress::-webkit-progress-value {
     background: #111;
   }
-  .sheet .columns .line {
-    font-size: 14px;
-    min-height: 31px;
+  .sheet progress::-moz-progress-bar {
+    background: #111;
   }
-  .sheet .columns .value {
-    width: 58px;
+  .sheet .band {
+    color: #fff;
+    background: #111;
+    padding: var(--pad) 24px;
   }
-  .sheet .columns .share {
-    width: 50px;
-  }
-  .sheet .columns .line progress {
-    display: none;
+  .sheet .compare {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 142px 142px;
+    padding: 7px 0;
+    border-color: #656565;
   }
   .sheet .key {
-    font-size: 13px;
-    color: #5b5b5b;
-    border-top: none;
-    min-height: 24px;
+    border: none;
     padding: 0 0 5px;
+    min-height: 0;
   }
-  .sheet .key .value {
-    font-weight: 450;
+  .sheet .compare.key,
+  .sheet .rate span {
+    color: #ccc;
   }
-  .sheet .note {
-    margin-top: 13px;
-    color: #535353;
-    font-size: 14px;
+  .sheet .rate b {
+    display: block;
+    font-size: 1.33em;
+    letter-spacing: -0.035em;
+    font-weight: 540;
   }
-  .sheet .finding {
-    margin: 23px 0 0;
-    background: #101010;
-    color: white;
-    padding: 20px 23px;
-    font-size: 19px;
-    line-height: 1.34;
-    letter-spacing: -0.025em;
+  .sheet .confirmed {
+    border-top: 1px solid #656565;
+    padding-top: 9px;
   }
-  .sheet .group {
-    border-top: 1px solid #bbb;
-    padding: 10px 0;
+  .sheet .confirmed + .confirmed {
+    margin-top: 9px;
   }
-  .sheet .group p {
-    font-size: 14px;
+  .sheet .credit {
+    display: grid;
+    grid-template-columns: 24% 1fr;
+    align-items: baseline;
+    gap: 16px;
+    border-top: 1px solid #ccc;
+    padding: 9px 0;
   }
-  .sheet .detail span:nth-child(2) {
-    width: 160px;
-    text-align: right;
+  .sheet .credit b {
+    font-weight: 570;
   }
-  .sheet .detail .share {
-    width: 102px;
+  .sheet.compact .credit {
+    padding: 6px 0;
   }
-  .sheet .detail .value {
-    width: 103px;
+  .sheet.tight .credit {
+    padding: 3px 0;
   }
-  .sheet .names {
-    font-size: 19px;
-    line-height: 1.65;
-    color: #131313;
+  .sheet .funding {
+    grid-template-columns: 36px 1fr auto;
   }
-  .sheet .small {
+  .sheet .funding span:first-child {
+    color: #666;
+    font-size: 0.85em;
+  }
+  .sheet .funding b {
+    font-weight: 560;
+  }
+  .sheet.research .funding {
+    min-height: calc(var(--row) + 8px);
+    font-size: 1.14em;
+  }
+  .sheet .totals .amount:not(:last-child) {
+    border-color: #777;
+  }
+  .sheet > .note,
+  .sheet .roles {
+    margin-top: 12px;
+  }
+  .sheet .marks {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 18px 8px;
+    margin: 18px 0 6px;
+  }
+  .sheet .brand {
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 550;
+    text-align: center;
+  }
+  .sheet .brand svg {
+    width: 45px;
+    height: 32px;
+  }
+  .sheet.roomy {
+    --gap: 46px;
+    --pad: 29px;
+    --row: 48px;
+    --type: 17px;
+    --large: 54px;
+  }
+  .sheet.roomy .group {
+    gap: 10px;
+  }
+  .sheet.roomy .group h3 {
+    font-size: 18px;
+  }
+  .sheet.compact {
+    --gap: 22px;
+    --pad: 15px;
+    --row: 30px;
+    --type: 15px;
+    --large: 39px;
+  }
+  .sheet.compact .heading {
+    margin-bottom: 7px;
+  }
+  .sheet.compact .compare:not(.key) {
+    padding: 4px 0;
+  }
+  .sheet.compact .note,
+  .sheet.compact .key,
+  .sheet.compact .rate span {
     font-size: 13px;
   }
-  .sheet .fill {
-    flex: 1;
-    min-height: 15px;
+  .sheet.tight {
+    --gap: 14px;
+    --pad: 10px;
+    --row: 23px;
+    --type: 14px;
+    --large: 34px;
+    padding-top: 34px;
   }
-  .sheet .method {
-    padding: 0 0 21px;
+  .sheet.tight .rate b {
+    font-size: 1.1em;
   }
-  .sheet .method p {
-    font-size: 14px;
-    color: #474747;
+  .sheet.tight .compare {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 130px 130px;
   }
-  .sheet .method h3 {
-    font-size: 15px;
+  .sheet.tight .heading,
+  .sheet.tight h1 {
+    margin-bottom: 4px;
   }
-  .sheet.compact .block,
-  .sheet.compact .columns {
-    margin-top: 18px;
+  .sheet.tight .chart-row {
+    grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr) 90px 70px;
   }
-  .sheet.compact .columns .block {
-    margin: 0;
+  .sheet.tight .chart-row:not(.key),
+  .sheet.tight .funding {
+    padding: 2px 0;
   }
-  .sheet.compact .line {
-    min-height: 26px;
-    font-size: 13px;
-  }
-  .sheet.compact .group {
-    display:flex;
-    align-items:baseline;
-    gap:16px;
-    padding:8px 0;
-  }
-  .sheet.compact .group h3 {
-    min-width:164px;
-    max-width:220px;
-    margin:0;
-    font-size:15px;
-    overflow-wrap:anywhere;
-  }
-  .sheet.compact .group p {overflow-wrap:anywhere}
-  .sheet.tight .lead, .sheet.tight p, .sheet.tight .note{
-    font-size:13px;
-    line-height:1.28;
-  }
-  .sheet.tight h2 {font-size:20px; margin-bottom:7px}
-  .sheet.tight .group {padding:5px 0}
-  .sheet.tight .line {padding:3px 0; min-height:23px}
-  .sheet.tight .block {margin-top:14px}
-  .sheet.tight .method {padding-bottom:14px}
-  .sheet.tight .finding {padding:10px 15px; margin-top:10px}
-  .sheet.compact .lead {
-    font-size: 16px;
-  }
-  .sheet.compact h1 {
-    margin-top: 25px;
-    font-size: 46px;
-  }
-  .sheet.compact .finding {
-    font-size: 17px;
-    padding: 15px 20px;
-    margin-top: 17px;
-  }
-  .sheet.compact .metrics {
-    padding: 13px 0;
-    margin-top: 16px;
-  }
-  .sheet.compact .metric b {
-    font-size: 34px;
+  .sheet.tight > .note,
+  .sheet.tight .roles {
+    margin-top: 6px;
   }
 }

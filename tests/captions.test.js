@@ -38,11 +38,15 @@ test("selected groups and their subgroups use different denominators", () => {
   );
   const short = caption(m);
   assert.match(short, /Designers · 2 \(66.7%\)/);
-  assert.match(short, /1 of the 2 bios matching “Designers” also matched “Product”/);
+  assert.doesNotMatch(short, /also matched|No bio matched/);
+  assert.equal(m.focus.details.find((d) => d.label === "Product").base, 2);
+  assert.equal(m.focus.details.find((d) => d.label === "Product").count, 1);
+  assert.equal(m.insights.length, 0);
   assert.doesNotMatch(short, /are designers|work as/);
   for (const group of creative.focus) {
     assert.ok(short.includes(group.label));
-    for (const detail of group.details) assert.ok(fullPost(m).includes(detail.label));
+    for (const detail of group.details)
+      assert.ok(m.focus.details.some((d) => d.label === detail.label));
   }
 });
 
@@ -80,13 +84,15 @@ test("an outside comparison uses the remaining bios rather than all profiles", (
     { label: "Writers", terms: ["writer"], details: [{ label: "Art mentions", terms: ["art"] }] },
     { label: "Designers", terms: ["designer"] },
   ];
-  const rows = Array.from({ length: 30 }, (_, n) => ({
+  const rows = Array.from({ length: 90 }, (_, n) => ({
     name: "Sample " + n,
-    bio: (n < 10 ? "writer" : n < 21 ? "designer" : "teacher") + (n < 6 || n === 15 ? " art" : ""),
+    bio:
+      (n < 30 ? "writer" : n < 61 ? "designer" : "teacher") +
+      (n < 18 || (n >= 45 && n < 48) ? " art" : ""),
   }));
   const m = draft(rows, { highlights: { focus } });
   for (const text of [caption(m), fullPost(m)]) {
-    assert.match(text, /single bio separated/);
+    assert.doesNotMatch(text, /single bio separated/);
     assert.match(
       text,
       /60.0% of bios in the Writers group matched “Art”, compared with 5.0% of the rest/,
@@ -104,15 +110,15 @@ test("copy describes category and synonym matches without claiming literal menti
     assert.match(text, /matched both the product and marketing themes/);
     assert.doesNotMatch(text, /mention both product and marketing/);
   }
-  const rows = Array.from({ length: 30 }, (_, i) => ({
+  const rows = Array.from({ length: 90 }, (_, i) => ({
     name: "Sample " + i,
-    bio: i < 12 ? "novelist books" : "teacher",
+    bio: i < 36 ? "novelist books" : "teacher",
   }));
   const focus = [
     { label: "Writers", terms: ["novelist"], details: [{ label: "Publishing", terms: ["books"] }] },
   ];
   const custom = draft(rows, { highlights: { focus } });
-  assert.match(caption(custom), /Writers · 12/);
+  assert.match(caption(custom), /Writers · 40.0%/);
   for (const text of [caption(custom), fullPost(custom)]) {
     assert.doesNotMatch(text, /mention(?:ed|ing) writers/i);
     assert.match(text, /matched “Publishing”/);
