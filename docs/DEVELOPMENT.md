@@ -12,6 +12,10 @@ node tests/wrap-smoke.cjs
 
 The tests use invented records and mocked APIs. They never launch a scraper. The demo renders through an installed Chrome, Edge or Playwright Chromium. To rerun it, choose a fresh folder with `node scripts/generate.cjs --demo --out private/another-demo`.
 
+## Check the short prompt
+
+From a fresh clone, run `npm start` and `npm run wrap` before installing dependencies. Both should point to the same local `AGENTS.md`, show the opening question and return control to chat without accessing Apify, launching a browser or writing outputs. Test `--handle` and `--focus` separately for partially answered conversations. Keep the one-line prompt in the README aligned with the published tweet. Changes to the research or approval steps belong in the workflow.
+
 ## Check the review flow
 
 - Use a fictional file to verify that the default and `--preview` show coverage, role shares and research questions without writing results. Try `--focus "Writers, Engineers, Learners"` against a sample where another role is larger. Check that the student definition is explicit, each role has a finding or a clear research gap, and the first question names both sets of roles.

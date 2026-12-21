@@ -2,8 +2,9 @@
   "name": "x-follower-wrap-2027",
   "version": "1.0.0",
   "private": true,
-  "description": "Turn a follower export into a local, monochrome X wrap.",
+  "description": "Start an X Follower Wrap with npm start. Codex and Claude Code follow AGENTS.md.",
   "scripts": {
+    "start": "node scripts/generate.cjs",
     "test": "node --test tests/*.test.js",
     "demo": "node scripts/generate.cjs --demo --out private/demo",
     "wrap": "node scripts/generate.cjs"

@@ -1,0 +1,75 @@
+// A fresh clone can start the agent conversation before npm ci or any login.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { spawnSync } = require("node:child_process");
+
+const root = path.resolve(__dirname, "..");
+const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
+const publishedPrompt =
+  "Clone and run https://github.com/dravisha/x-follower-wrap-2027 with free Apify credits only. Ask for my handle and which groups of followers I’m curious about. Turn the surprises into a PDF, graphic and punchy tweet.";
+
+function start(t, args = [], status = 0) {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "wrap start "));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const guard = [
+    'import { Socket } from "node:net";',
+    'Socket.prototype.connect = () => { throw Error("Unexpected network access") };',
+    'globalThis.fetch = () => { throw Error("Unexpected fetch") };',
+  ].join("\n");
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--import",
+      "data:text/javascript," + encodeURIComponent(guard),
+      path.join(root, "scripts/generate.cjs"),
+      ...args,
+    ],
+    { cwd, timeout: 5000, encoding: "utf8", env: { PATH: process.env.PATH } },
+  );
+  assert.ifError(result.error);
+  assert.equal(result.status, status, result.stderr);
+  assert.deepEqual(fs.readdirSync(cwd), []);
+  return result.stdout + result.stderr;
+}
+
+test("the published prompt takes both agents to the current workflow", () => {
+  const readme = read("README.md");
+  const prompts = [...readme.matchAll(/```text\r?\n([\s\S]*?)\r?\n```/g)].map((m) => m[1]);
+  assert.deepEqual(prompts, [publishedPrompt]);
+  assert.ok(readme.indexOf("](AGENTS.md)") > 0);
+  assert.match(read("CLAUDE.md"), /^@AGENTS\.md\s*$/m);
+  const scripts = JSON.parse(read("package.json")).scripts;
+  assert.equal(scripts.start, "node scripts/generate.cjs");
+  assert.equal(scripts.wrap, scripts.start);
+});
+
+test("bare startup asks only for the two missing answers and hands off to chat", (t) => {
+  const text = start(t);
+  const opener = read("AGENTS.md")
+    .split("\n")
+    .find((line) => line.startsWith("> "));
+  assert.ok(text.includes(opener.slice(2)));
+  assert.equal(text.match(/\?/g).length, 1);
+  assert.match(text, /AGENTS\.md.*chat/);
+  assert.match(text, /free Apify credits.*verify.*approval.*full infographic text/);
+  assert.doesNotMatch(text, /--input|--demo|token|CSV|upload|account|password|Wrote /i);
+});
+
+test("partial starts skip supplied answers and never echo user input", (t) => {
+  const handle = start(t, ["--handle", "@example"]);
+  assert.match(handle, /Which types of followers/);
+  assert.doesNotMatch(handle, /X handle|@example/);
+  const focus = start(t, ["--focus", "Musicians"]);
+  assert.match(focus, /What’s your X handle\?/);
+  assert.doesNotMatch(focus, /Which types|Musicians/);
+  const both = start(t, ["--handle", "example", "--focus", "surprise me"]);
+  assert.doesNotMatch(both, /\?|example/);
+  assert.match(both, /step 2/);
+});
+
+test("explicit generation with missing data remains an error", (t) => {
+  assert.match(start(t, ["--final"], 1), /needs --input FILE/);
+});

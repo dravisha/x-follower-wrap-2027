@@ -15,12 +15,35 @@ const {
   researchGaps,
   qualityAdvice,
 } = require("../model.js");
-const demo = require("../examples/demo.js");
-
 const { questions } = require("../interview.js");
 const { infographicDraft } = require("../render.js");
 const { inspect } = require("../choice.js");
 const { launch } = require("./browser.cjs");
+
+// A coding agent may clone this repo mid-chat, before it has loaded the
+// project instructions. Keep startup local and return control to that chat.
+function start({ handle, focus }) {
+  const hasHandle = /^@?[A-Za-z0-9_]{1,15}$/.test(handle?.trim() || "");
+  const hasFocus = focus?.split(",").some((s) => s.trim());
+  const question = "types of followers would you like to feature and learn more about?";
+  const examples =
+    "Pick up to three, like founders, engineers and investors, or writers and musicians. You can also say “surprise me.”";
+  console.log("X Follower Wrap 2027 · Codex and Claude Code");
+  console.log("Read AGENTS.md in this checkout and follow the full workflow in chat.");
+  if (!hasHandle || !hasFocus) {
+    console.log("Ask only for missing answers, then wait.\n");
+    if (hasFocus) console.log("What’s your X handle?");
+    else {
+      const opening = hasHandle ? "Which" : "What’s your X handle, and which";
+      console.log([opening, question, examples].join(" "));
+    }
+  }
+  console.log(
+    "\nOnce both answers are known, continue at step 2. Check free Apify credits before collection. " +
+      "Compare follower groups, verify the surprises and get approval for the full infographic text " +
+      "before creating the PDF, graphic and punchy tweet.",
+  );
+}
 
 async function run() {
   const { values } = parseArgs({
@@ -28,7 +51,7 @@ async function run() {
       input: { type: "string", multiple: true },
       handle: { type: "string" },
       highlights: { type: "string" },
-      out: { type: "string", default: "private/wrap" },
+      out: { type: "string" },
       groups: { type: "string" },
       focus: { type: "string" },
       draft: { type: "boolean" },
@@ -43,7 +66,10 @@ async function run() {
       help: { type: "boolean" },
     },
   });
+  if (Object.keys(values).every((key) => key === "handle" || key === "focus")) return start(values);
+  values.out ??= "private/wrap";
   if (values.help) {
+    console.log("Run npm start for the guided conversation in AGENTS.md.");
     console.log(
       "node scripts/generate.cjs --input FILE [--input FILE] [--handle USER] [--focus GROUPS | --highlights FILE] [--preview | --draft | --final] [--groups selected|top] [--spotlight N] [--omit N,N] [--chart themes|pairs] [--bottom words|comparisons|milestones|teams|fields] [--word-shares] [--out NEW_FOLDER]\nUse --demo alone for fictional data.",
     );
@@ -64,7 +90,11 @@ async function run() {
       values.groups)
   )
     throw Error("Use --demo separately from real inputs.");
-  if (!values.demo && !values.input) throw Error("Choose --input FILE or --demo.");
+  if (!values.demo && !values.input)
+    throw Error(
+      "This operation needs --input FILE. For a personal wrap, run npm start and follow AGENTS.md.",
+    );
+  const demo = values.demo ? require("../examples/demo.js") : null;
   const folder = path.resolve(values.out);
   const input = values.demo ? [demo.data] : values.input.map((f) => fs.readFileSync(f, "utf8"));
   let highlights;

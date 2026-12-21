@@ -2,37 +2,19 @@
 
 Who follows you on X? What have they built, published or discovered? Turn your followers’ bios into a **black-and-white infographic, a one-page report and two X drafts**. A second page appears only when there’s enough verified research to deserve it.
 
-[See how the conversation works, from your first answer to the finished wrap](docs/conversation.svg)
-
 ## Make your own wrap
 
-Paste one prompt into your coding app. Your agent will collect the profiles and check the free balance for you. Account setup needs browser access. Apify and a third-party scraper process your public handle and follower profiles.
-
-### Codex
+Paste this into **Codex or Claude Code**.
 
 ```text
-Clone https://github.com/dravisha/x-follower-wrap-2027 and follow AGENTS.md.
-Ask for my X handle and which types of followers I want to learn about.
-Sign in to Apify or create a Free account for me if needed. Check my balance
-and collect my followers using only available free credits, up to $5.
-Show a finding for each profile group I chose and any larger ones you find.
-Ask which to feature and what to investigate. Verify the highlights.
-Show me the full infographic in text and wait for approval before generating
-the image, PDF and X drafts. Keep results private.
+Clone and run https://github.com/dravisha/x-follower-wrap-2027 with free Apify credits only. Ask for my handle and which groups of followers I’m curious about. Turn the surprises into a PDF, graphic and punchy tweet.
 ```
 
-### Claude Code
+**Already cloned this repo for someone?** Read [AGENTS.md](AGENTS.md) in this checkout and start the conversation in chat. Ask only for the missing X handle and follower groups, then wait. The short prompt starts the full workflow, including research, the group comparison and approval of the complete infographic text. Skip the demo for a personal wrap.
 
-```text
-Clone https://github.com/dravisha/x-follower-wrap-2027 and follow CLAUDE.md and AGENTS.md.
-Ask for my X handle and which types of followers I want to learn about.
-Sign in to Apify or create a Free account for me if needed. Check my balance
-and collect my followers using only available free credits, up to $5.
-Show a finding for each profile group I chose and any larger ones you find.
-Ask which to feature and what to investigate. Verify the highlights.
-Show me the full infographic in text and wait for approval before generating
-the image, PDF and X drafts. Keep results private.
-```
+`npm start` prints the opening question and points your agent to the same instructions. It needs no install and starts no collection. Your coding agent handles the conversation. Apify and a third-party scraper process your public handle and follower profiles.
+
+[See the conversation flow](docs/conversation.svg)
 
 ## How it works
 
@@ -55,9 +37,9 @@ For a harder editorial review, try an available higher-reasoning GPT model in [C
 
 ## Get the follower data
 
-The [Apify API](docs/APIFY.md) is the default. Your agent uses an existing local token or signs in through [Apify Console](https://console.apify.com/). It can create a Free account with your authorization and browser access. Complete any private login or verification step directly on the site. Keep passwords, tokens and codes out of chat.
+The [Apify API](docs/APIFY.md) is the default. Your agent uses an existing local token or signs in through [Apify Console](https://console.apify.com/) with browser access. It can create a Free account with your authorization and browser access. Complete any private login or verification step directly on the site. Keep passwords, tokens and codes out of chat.
 
-The ceiling is the smallest of your own limit, your unused [Free allowance](https://apify.com/pricing) and $5. If credits run out, you can accept a sample, wait for renewal or review paid plans yourself. The agent never buys credits or upgrades your account.
+The ceiling is the smallest of your own limit, your unused [Free allowance](https://apify.com/pricing) and $5. If the balance falls short, you can approve a sample within the remaining credit or wait for renewal. Paid plans are a separate choice you make yourself. The agent never buys credits or upgrades your account.
 
 To skip Apify, say so in the prompt. The agent can use the [official X API](docs/X-API.md) with approval for any charges. If you supply a matching export with bios, the agent can skip collection entirely.
 
@@ -77,10 +59,9 @@ Use Node.js 20+ and Chrome or Edge. Python 3.10+ is needed for collection. Run f
 
 ```sh
 npm ci --ignore-scripts
-npm run demo
 node scripts/generate.cjs --input private/followers.json --handle YOUR_HANDLE --focus "Engineers, Founders, Investors" --preview
 ```
 
-The fictional demo needs no token. Real data defaults to a preview that writes no files. After choosing your groups, follow the [draft and final commands](docs/RESEARCH.md#review-and-render). If you don’t have Chrome or Edge, run `npx playwright-core install chromium`.
+For a fictional example only, run `npm run demo`. It needs no token. Real data defaults to a preview that writes no files. After choosing your groups, follow the [draft and final commands](docs/RESEARCH.md#review-and-render). If you don’t have Chrome or Edge, run `npx playwright-core install chromium`.
 
 Each new output folder contains `report.pdf` (1–2 pages), `wrap.png` (2048 × 2560), `post.txt`, `post-long.txt` and `summary.json`. Keep exports, research and results under `private/`. Nothing gets posted. See [how the counts work](docs/RESEARCH.md#how-the-counts-work) and [tests and asset credits](docs/DEVELOPMENT.md).
