@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; font-src 'self'; style-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'; connect-src 'none'"
+    />
+    <title>X follower wrap</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="assets/marks.js"></script>
+    <script defer src="analysis.js"></script>
+    <script defer src="focus.js"></script>
+    <script defer src="model.js"></script>
+    <script defer src="examples/demo.js"></script>
+    <script defer src="render.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <main>
+      <section aria-label="Infographic preview">
+        <canvas id="poster" width="2048" height="2560" aria-label="Follower wrap preview"></canvas>
+      </section>
+      <aside>
+        <h1>X follower wrap</h1>
+        <p>Turn your followers’ bios into a shareable snapshot. Files stay in this browser.</p>
+        <form id="build">
+          <label for="files">Follower export</label>
+          <input id="files" type="file" accept=".json,.jsonl,.csv,.tsv,.ndjson" multiple required />
+          <small>Select one or more JSON or CSV files for the same account.</small>
+          <label for="handle">X handle <span>Optional</span></label>
+          <input
+            id="handle"
+            placeholder="@yourhandle"
+            spellcheck="false"
+            autocomplete="off"
+            maxlength="16"
+          />
+          <label for="focus">Profiles to explore <span>Optional</span></label>
+          <input id="focus" placeholder="Writers, designers, educators" autocomplete="off" />
+          <small>Choose up to three groups, separated by commas.</small>
+          <details>
+            <summary>Include custom research and team logos</summary>
+            <label for="research">Reviewed highlights <span>JSON</span></label>
+            <input type="file" id="research" accept=".json" />
+            <small>Use the research guide in the repo to verify founders, VC firms and teams.</small>
+          </details>
+          <button type="submit">Generate my wrap <span aria-hidden="true">→</span></button>
+        </form>
+        <p id="notice" role="status" aria-live="polite">Loading fictional demo…</p>
+        <div class="row">
+          <button id="image" disabled>Save PNG</button><button id="post" disabled>Save X draft</button>
+        </div>
+        <details>
+          <summary>Review the draft</summary>
+          <p id="caption"></p>
+          <button id="long" disabled>Save longer post</button>
+        </details>
+        <button class="reset" id="demo">Reset to demo</button>
+      </aside>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,130 @@
+{
+  "founders": [
+    {
+      "handle": "demo_1",
+      "roleSource": "https://example.org/role/1",
+      "source": "https://example.org/disclosure/1",
+      "asOf": "2026-01-01",
+      "company": "Example 1",
+      "space": "Payroll software",
+      "fundingUSD": 900000000
+    },
+    {
+      "handle": "demo_2",
+      "roleSource": "https://example.org/role/2",
+      "source": "https://example.org/disclosure/2",
+      "asOf": "2026-01-01",
+      "company": "Example 2",
+      "space": "Design tools",
+      "fundingUSD": 460000000
+    },
+    {
+      "handle": "demo_3",
+      "roleSource": "https://example.org/role/3",
+      "source": "https://example.org/disclosure/3",
+      "asOf": "2026-01-01",
+      "company": "Example 3",
+      "space": "Education",
+      "fundingUSD": 225000000
+    },
+    {
+      "handle": "demo_4",
+      "roleSource": "https://example.org/role/4",
+      "source": "https://example.org/disclosure/4",
+      "asOf": "2026-01-01",
+      "company": "Example 4",
+      "space": "Cloud infrastructure",
+      "fundingUSD": 150000000
+    },
+    {
+      "handle": "demo_5",
+      "roleSource": "https://example.org/role/5",
+      "source": "https://example.org/disclosure/5",
+      "asOf": "2026-01-01",
+      "company": "Example 5",
+      "space": "Robotics",
+      "fundingUSD": 65000000
+    }
+  ],
+  "investors": [
+    {
+      "handle": "demo_6",
+      "roleSource": "https://example.org/role/6",
+      "source": "https://example.org/disclosure/6",
+      "asOf": "2026-01-01",
+      "firm": "Example fund 1",
+      "role": "partner",
+      "aumUSD": 3500000000
+    },
+    {
+      "handle": "demo_7",
+      "roleSource": "https://example.org/role/7",
+      "source": "https://example.org/disclosure/7",
+      "asOf": "2026-01-01",
+      "firm": "Example fund 2",
+      "role": "partner",
+      "aumUSD": 2100000000
+    },
+    {
+      "handle": "demo_8",
+      "roleSource": "https://example.org/role/8",
+      "source": "https://example.org/disclosure/8",
+      "asOf": "2026-01-01",
+      "firm": "Example fund 3",
+      "role": "partner",
+      "aumUSD": 800000000
+    }
+  ],
+  "teams": [
+    {
+      "key": "openai",
+      "handle": "demo_9",
+      "roleSource": "https://example.org/role/9"
+    },
+    {
+      "key": "anthropic",
+      "handle": "demo_10",
+      "roleSource": "https://example.org/role/10"
+    },
+    {
+      "key": "deepmind",
+      "handle": "demo_11",
+      "roleSource": "https://example.org/role/11"
+    },
+    {
+      "key": "microsoft",
+      "handle": "demo_12",
+      "roleSource": "https://example.org/role/12"
+    },
+    {
+      "key": "nvidia",
+      "handle": "demo_13",
+      "roleSource": "https://example.org/role/13"
+    },
+    {
+      "key": "amazon",
+      "handle": "demo_14",
+      "roleSource": "https://example.org/role/14"
+    },
+    {
+      "key": "mistral",
+      "handle": "demo_15",
+      "roleSource": "https://example.org/role/15"
+    },
+    {
+      "key": "ibm",
+      "handle": "demo_16",
+      "roleSource": "https://example.org/role/16"
+    },
+    {
+      "key": "netflix",
+      "handle": "demo_17",
+      "roleSource": "https://example.org/role/17"
+    },
+    {
+      "key": "oracle",
+      "handle": "demo_18",
+      "roleSource": "https://example.org/role/18"
+    }
+  ]
+}

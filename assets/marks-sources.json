@@ -1,0 +1,92 @@
+{
+  "openai": {
+    "title": "OpenAI",
+    "source": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/openai.svg",
+    "package": "@lobehub/icons-static-svg",
+    "version": "1.107.0",
+    "packageLicense": "MIT",
+    "brandReference": null,
+    "fillRule": "evenodd"
+  },
+  "anthropic": {
+    "title": "Anthropic",
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@11.15.0/icons/anthropic.svg",
+    "package": "simple-icons",
+    "version": "11.15.0",
+    "packageLicense": "CC0-1.0",
+    "brandReference": "https://www.anthropic.com",
+    "fillRule": "nonzero"
+  },
+  "deepmind": {
+    "title": "DeepMind",
+    "source": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/deepmind.svg",
+    "package": "@lobehub/icons-static-svg",
+    "version": "1.107.0",
+    "packageLicense": "MIT",
+    "brandReference": null,
+    "fillRule": "evenodd"
+  },
+  "microsoft": {
+    "title": "Microsoft",
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@11.15.0/icons/microsoft.svg",
+    "package": "simple-icons",
+    "version": "11.15.0",
+    "packageLicense": "CC0-1.0",
+    "brandReference": "https://developer.microsoft.com",
+    "fillRule": "nonzero"
+  },
+  "nvidia": {
+    "title": "NVIDIA",
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@11.15.0/icons/nvidia.svg",
+    "package": "simple-icons",
+    "version": "11.15.0",
+    "packageLicense": "CC0-1.0",
+    "brandReference": "https://www.nvidia.com/en-us",
+    "fillRule": "nonzero"
+  },
+  "amazon": {
+    "title": "Amazon",
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@11.15.0/icons/amazon.svg",
+    "package": "simple-icons",
+    "version": "11.15.0",
+    "packageLicense": "CC0-1.0",
+    "brandReference": "https://www.amazon.com",
+    "fillRule": "nonzero"
+  },
+  "mistral": {
+    "title": "Mistral",
+    "source": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/mistral.svg",
+    "package": "@lobehub/icons-static-svg",
+    "version": "1.107.0",
+    "packageLicense": "MIT",
+    "brandReference": null,
+    "fillRule": "evenodd"
+  },
+  "ibm": {
+    "title": "IBM",
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@11.15.0/icons/ibm.svg",
+    "package": "simple-icons",
+    "version": "11.15.0",
+    "packageLicense": "CC0-1.0",
+    "brandReference": "https://www.ibm.com/design/language/ibm-logos/8-bar/",
+    "fillRule": "nonzero"
+  },
+  "netflix": {
+    "title": "Netflix",
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@11.15.0/icons/netflix.svg",
+    "package": "simple-icons",
+    "version": "11.15.0",
+    "packageLicense": "CC0-1.0",
+    "brandReference": "https://brand.netflix.com/en/assets/brand-symbol",
+    "fillRule": "nonzero"
+  },
+  "oracle": {
+    "title": "Oracle",
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@11.15.0/icons/oracle.svg",
+    "package": "simple-icons",
+    "version": "11.15.0",
+    "packageLicense": "CC0-1.0",
+    "brandReference": "https://www.oracle.com/opn/index.html",
+    "fillRule": "nonzero"
+  }
+}

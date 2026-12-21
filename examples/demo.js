@@ -1,0 +1,108 @@
+// Entirely invented profiles and financial figures. Never mixed into imported files.
+(function () {
+  const bios = [
+    "Founder building payroll tools",
+    "Co-founder of a design startup",
+    "Founder building AI for classrooms",
+    "Co-founder, building data centers",
+    "Founder of a robotics startup",
+    "Partner in a seed fund. VC",
+    "Investor in developer tools",
+    "VC partner. I love software",
+    "Engineer at OpenAI",
+    "Designer at Anthropic",
+    "ML researcher at Google DeepMind",
+    "Building agents at Microsoft Research",
+    "Building chips at NVIDIA",
+    "Software engineer at Amazon",
+    "AI engineer at Mistral AI",
+    "Systems engineer at IBM",
+    "Research at Netflix",
+    "Engineer at Oracle",
+    "Developer building open source tools",
+    "Design for education",
+    "Product and growth",
+    "VC and AI",
+    "Making software for artists",
+    "Building better cities",
+    "Student of life",
+    "Writer and illustrator",
+    "AI and machine learning",
+    "Music is life",
+    "Coffee and code",
+    "Adventure",
+    "Loves art",
+    "Photographer",
+    "Developer building data tools",
+    "Running and travel",
+    "Writing about food",
+    "Reader and runner",
+    "Dreamer",
+    "Curious",
+    "History and books",
+    "Engineer and writer",
+    "Tennis",
+    "Mountain runner",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+  ];
+  const rows = bios.map((description, i) => ({
+    source_screen_name: "example",
+    relationship_type: "followers",
+    status: "success",
+    user_id: String(1000 + i),
+    screen_name: "demo_" + (i + 1),
+    name: "Example " + (i + 1),
+    description,
+  }));
+  const founderSpaces = [
+    "Payroll software",
+    "Design tools",
+    "Education",
+    "Cloud infrastructure",
+    "Robotics",
+  ];
+  const evidence = (i) => ({
+    handle: "demo_" + i,
+    roleSource: "https://example.org/role/" + i,
+    source: "https://example.org/disclosure/" + i,
+    asOf: "2026-01-01",
+  });
+  const highlights = {
+    founders: founderSpaces.map((space, i) => ({
+      ...evidence(i + 1),
+      company: "Example " + (i + 1),
+      space,
+      fundingUSD: [900000000, 460000000, 225000000, 150000000, 65000000][i],
+    })),
+    investors: [3500000000, 2100000000, 800000000].map((aumUSD, i) => ({
+      ...evidence(i + 6),
+      firm: "Example fund " + (i + 1),
+      role: "partner",
+      aumUSD,
+    })),
+    teams: [
+      "openai",
+      "anthropic",
+      "deepmind",
+      "microsoft",
+      "nvidia",
+      "amazon",
+      "mistral",
+      "ibm",
+      "netflix",
+      "oracle",
+    ].map((key, i) => ({
+      key,
+      handle: "demo_" + (i + 9),
+      roleSource: "https://example.org/role/" + (i + 9),
+    })),
+  };
+  const sample = { data: JSON.stringify(rows), highlights };
+  if (typeof module !== "undefined") module.exports = sample;
+  else globalThis.WrapExample = sample;
+})();

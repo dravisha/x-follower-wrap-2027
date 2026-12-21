@@ -1,0 +1,27 @@
+{
+  "focus": [
+    {
+      "label": "Writers",
+      "terms": ["writer", "writers", "author", "novelist", "writing"],
+      "details": [
+        {"label":"Newsletters", "terms":["newsletter","substack"]},
+        {"label":"Books", "terms":["book","books","novel","novels"]}
+      ]
+    },
+    {
+      "label": "Designers",
+      "terms": ["designer", "designers", "design", "UX", "UI"],
+      "details": [
+        {"label":"Product", "terms":["product","product design"]},
+        {"label":"Freelance", "terms":["freelance","freelancer"]}
+      ]
+    },
+    {
+      "label": "Educators",
+      "terms": ["teacher", "educator", "lecturer", "professor", "teaching"],
+      "details": [
+        {"label":"Online courses", "terms":["online course","online courses","udemy","coursera"]}
+      ]
+    }
+  ]
+}

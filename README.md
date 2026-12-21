@@ -1,0 +1,53 @@
+# X Follower Wrap
+
+Who follows you, what do they work on, and what turns up in their bios more often than you expected? Turn your own X followers into a **black-and-white infographic and two X drafts**. Choose the profiles you care about. The layout stays the same.
+
+## Paste this into Codex or Claude Code
+
+Replace `@YOUR_HANDLE`. You can start here even if you’ve never used Apify.
+
+```text
+Make my X Follower Wrap from scratch for @YOUR_HANDLE.
+Clone https://github.com/dravisha/x-follower-wrap and follow AGENTS.md.
+Ask which profiles I want to dig into and what I’m curious about.
+Use the Apify API with free credits only. Help me set it up if needed.
+Show me the credit cap before running. Never ask for tokens in chat.
+Research my chosen groups and use the findings in the infographic
+and both X drafts. Keep names and raw data private. Don’t post anything.
+```
+
+The agent will ask **“Which profiles should I dig into, and what would you love to know about them?”** Give it your own groups, or ask it to suggest a few from the bios.
+
+- *Founders, investors and engineers.* How much funding can we verify? Which teams are represented?
+- *Writers, designers and educators.* How many mention newsletters, product design or teaching online?
+- *Musicians and filmmakers.* How many have released an album or screened at a festival? Check public credits.
+
+**The default is [Apify’s API](docs/APIFY.md) using free credits.** [Apify Free](https://apify.com/pricing) currently includes $5 in monthly usage with no credit card required. [Create an account](https://console.apify.com/sign-up) if needed, then [set up a token](docs/APIFY.md#2-use-the-api) in your own terminal. The workflow checks the balance, caps the run, and stops if it cannot confirm the free plan. Costs and available profiles vary. An Apify actor processes your public handle and follower profiles. No X password or cookies are needed.
+
+**Already have a file?** Add “Use my existing export at [path]. Skip collection.” Or [download the ZIP](https://github.com/dravisha/x-follower-wrap/archive/refs/heads/main.zip), unzip it, open `index.html`, and choose your JSON or CSV. The preview works offline. No installs.
+
+**Prefer to skip Apify?** Add “Do not use Apify.” The agent can use an existing export or the [official X API](docs/X-API.md) with your approval. X developer access and charges may apply.
+
+## What you get
+
+<img src="docs/preview.png" width="560" alt="Fictional example of a monochrome follower wrap with bio percentages, keywords, company funding, VC assets and tech team logos">
+
+This example is fictional. Your graphic starts with your own data. The [research guide](docs/RESEARCH.md) explains how the agent can add verified details. Founder funding and VC assets are separate measures. A company mention alone cannot establish employment.
+
+## Run it yourself
+
+1. Follow the [Apify guide](docs/APIFY.md) to collect your followers or use an existing file.
+2. Open `index.html` in Chrome or Edge. Choose your file and optionally enter up to three groups. For richer breakdowns, load [a highlights file](docs/RESEARCH.md) instead.
+3. Choose **Generate my wrap**. Review the counts and save the PNG and drafts. Nothing gets posted.
+
+For the command line, use Node.js 20+ and Chrome or Edge. The collectors need Python 3.10+. Run these commands from the project folder.
+
+```sh
+npm ci --ignore-scripts
+npm run demo
+npm run wrap -- --input private/followers.json --out private/mine
+```
+
+The demo needs no API token. If there’s no local Chrome or Edge, run `npx playwright-core install chromium`. Each output directory must be new. It contains `wrap.png` (2048 × 2560), `post.txt`, `post-long.txt` and `summary.json`. To try a different audience, add `--highlights examples/creative.json` and use a fresh output folder. See [how the counts work](docs/RESEARCH.md#how-the-counts-work) and [tests and asset credits](docs/DEVELOPMENT.md).
+
+Keep exports, research and output under `private/`. Review any text and small groups before sharing. Avoid uploading your raw follower list to chat or GitHub.
