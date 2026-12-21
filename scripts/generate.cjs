@@ -30,8 +30,12 @@ function start({ handle, focus }) {
     "Pick up to three, like founders, engineers and investors, or writers and musicians. You can also say “surprise me.”";
   console.log("X Follower Wrap 2027 · Codex and Claude Code");
   console.log("Read AGENTS.md in this checkout and follow the full workflow in chat.");
+  console.log(
+    "Use this opener only for a new wrap, however the request is phrased. " +
+      "Use answers already in chat. On follow-ups, continue from the current step and honor changes.",
+  );
   if (!hasHandle || !hasFocus) {
-    console.log("Ask only for missing answers, then wait.\n");
+    console.log("Ask only for missing answers in the user's language, then wait.\n");
     if (hasFocus) console.log("What’s your X handle?");
     else {
       const opening = hasHandle ? "Which" : "What’s your X handle, and which";
@@ -39,14 +43,16 @@ function start({ handle, focus }) {
     }
   }
   console.log(
-    "\nOnce both answers are known, continue at step 2. Check free Apify credits before collection. " +
+    "\nOnce both answers are known, continue at step 2. Letting you choose the groups counts as an answer. " +
+      "Respect the user's scope. By default, check free Apify credits before collection. " +
       "Compare follower groups, verify the surprises and get approval for the full infographic text " +
       "before creating the PDF, graphic and punchy tweet.",
   );
 }
 
 async function run() {
-  const { values } = parseArgs({
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
     options: {
       input: { type: "string", multiple: true },
       handle: { type: "string" },
@@ -66,7 +72,11 @@ async function run() {
       help: { type: "boolean" },
     },
   });
+  // The coding agent interprets natural language in the original chat.
+  // Never echo starter text or use it to select a collection or render mode.
   if (Object.keys(values).every((key) => key === "handle" || key === "focus")) return start(values);
+  if (positionals.length)
+    throw Error("Use starter text separately from data, demo and generation options.");
   values.out ??= "private/wrap";
   if (values.help) {
     console.log("Run npm start for the guided conversation in AGENTS.md.");
@@ -106,7 +116,9 @@ async function run() {
       throw Error("Cannot read highlights. Check the path and JSON syntax.");
     }
   }
-  if (values.focus !== undefined) highlights = { focus: require("../focus").simple(values.focus) };
+  // Delegating the group choice starts discovery, just like omitting --focus.
+  if (values.focus !== undefined && !/^surprise me[!.]?$/i.test(values.focus.trim()))
+    highlights = { focus: require("../focus").simple(values.focus) };
   const data = analyze(input);
   const options = { demo: values.demo, handle: values.handle, highlights };
   let m = build(data, options);

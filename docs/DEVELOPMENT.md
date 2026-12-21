@@ -12,9 +12,9 @@ node tests/wrap-smoke.cjs
 
 The tests use invented records and mocked APIs. They never launch a scraper. The demo renders through an installed Chrome, Edge or Playwright Chromium. To rerun it, choose a fresh folder with `node scripts/generate.cjs --demo --out private/another-demo`.
 
-## Check the short prompt
+## Check the opening turn
 
-From a fresh clone, run `npm start` and `npm run wrap` before installing dependencies. Both should point to the same local `AGENTS.md`, show the opening question and return control to chat without accessing Apify, launching a browser or writing outputs. Test `--handle` and `--focus` separately for partially answered conversations. Keep the one-line prompt in the README aligned with the published tweet. Changes to the research or approval steps belong in the workflow.
+From a fresh clone, run `npm start` and `npm run wrap` before installing dependencies. Both should point to the same local `AGENTS.md`, show the opening question and return control to chat without accessing Apify, launching a browser or writing outputs. Test `--handle` and `--focus` separately for partially answered conversations. Use the published prompt as one test case. Try a paraphrase, a request in another language and a request that delegates the choice of groups. The coding agent interprets the chat. The launcher accepts quoted starter text as an inert hint to begin the conversation. It never interprets text as authorization or a list of flags. Use the structured flags to test which questions remain. Check that a subsequent correction continues from the current step.
 
 ## Check the review flow
 

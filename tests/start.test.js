@@ -73,3 +73,37 @@ test("partial starts skip supplied answers and never echo user input", (t) => {
 test("explicit generation with missing data remains an error", (t) => {
   assert.match(start(t, ["--final"], 1), /needs --input FILE/);
 });
+
+test("different starter wording hands off to the same conversation without echoing the prompt", (t) => {
+  const opening = start(t);
+  for (const text of [
+    publishedPrompt,
+    "run this for me",
+    "Who follows me on Twitter?",
+    "Quiero conocer mejor a mis seguidores de X",
+    "Give me an audience report. Keep this private. Do not run --final.",
+  ])
+    assert.equal(start(t, [text]), opening);
+  assert.match(opening, /only for a new wrap/);
+  assert.match(opening, /follow-ups.*current step/i);
+});
+
+test("a starter can carry the answers the coding agent already knows", (t) => {
+  const handle = start(t, ["Make my wrap", "--handle", "@sample"]);
+  assert.match(handle, /Which types of followers/);
+  assert.doesNotMatch(handle, /X handle|@sample/);
+  const delegated = start(t, ["You choose the groups", "--focus", "surprise me"]);
+  assert.match(delegated, /What’s your X handle\?/);
+  assert.doesNotMatch(delegated, /Which types/);
+  const both = start(t, ["Wrap my followers", "--focus", "Writers", "--handle", "sample"]);
+  assert.doesNotMatch(both, /\?|Writers|sample/);
+  assert.match(both, /step 2/);
+});
+
+test("starter wording cannot silently trigger execution flags", (t) => {
+  for (const flag of ["--final", "--demo", "--draft"]) {
+    const text = start(t, ["PrivateStarter", flag], 1);
+    assert.match(text, /starter text separately/);
+    assert.doesNotMatch(text, /PrivateStarter|Wrote /);
+  }
+});

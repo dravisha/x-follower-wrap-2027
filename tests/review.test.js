@@ -144,3 +144,17 @@ test("conflicting review modes and group definitions stop before reading a secon
   const conflict = run(1, "--focus", groups, "--highlights", "missing.json");
   assert.match(conflict, /--focus.*--highlights/);
 });
+
+test("surprise me starts discovery and leaves the next group choice open", (t) => {
+  const run = review(t);
+  const scan = run(0, "--preview");
+  assert.equal(run(0, "--focus", " Surprise me! ", "--preview"), scan);
+  assert.match(
+    scan,
+    /Largest follower profile groups found[\s\S]*Engineers[\s\S]*Founders[\s\S]*Writers/,
+  );
+  assert.doesNotMatch(scan, /surprise me/i);
+  const revised = run(0, "--focus", "Students", "--groups", "selected", "--preview");
+  assert.match(revised, /Students.*fields of study/);
+  assert.doesNotMatch(revised, /Engineers.*employers|Founders.*company/);
+});

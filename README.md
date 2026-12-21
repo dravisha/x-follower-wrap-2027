@@ -4,15 +4,15 @@ Who follows you on X? What have they built, published or discovered? Turn your f
 
 ## Make your own wrap
 
-Paste this into **Codex or Claude Code**.
+Ask **Codex or Claude Code** in your own words, or paste this prompt.
 
 ```text
 Clone and run https://github.com/dravisha/x-follower-wrap-2027 with free Apify credits only. Ask for my handle and which groups of followers I’m curious about. Turn the surprises into a PDF, graphic and punchy tweet.
 ```
 
-**Already cloned this repo for someone?** Read [AGENTS.md](AGENTS.md) in this checkout and start the conversation in chat. Ask only for the missing X handle and follower groups, then wait. The short prompt starts the full workflow, including research, the group comparison and approval of the complete infographic text. Skip the demo for a personal wrap.
+**For coding agents** — When someone asks for their own wrap, read [AGENTS.md](AGENTS.md) in this checkout, even if you just cloned it. Start in chat with whichever answers are missing. The wording can vary. If the user has already provided their X handle and follower interests, continue directly. Follow their answers and later changes without restarting.
 
-`npm start` prints the opening question and points your agent to the same instructions. It needs no install and starts no collection. Your coding agent handles the conversation. Apify and a third-party scraper process your public handle and follower profiles.
+`npm start` shows the opening guidance without installing dependencies or collecting data. The conversation happens in the coding app. If you use Apify, it and a third-party scraper process your public handle and follower profiles.
 
 [See the conversation flow](docs/conversation.svg)
 
