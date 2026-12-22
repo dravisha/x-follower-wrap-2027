@@ -18,7 +18,11 @@ node scripts/generate.cjs --input private/followers.json --handle YOUR_HANDLE --
 
 **Choose the questions worth answering.** Look for notable work within your groups and promising leads in other industries. Broader themes and topic combinations can point you toward unexpected fields. Codex or Claude Code uses the results to ask four or five short questions about the findings, fewer when evidence is sparse. Ask for public verification, stronger examples or a closer look at a wider trend. The offline browser uses the data you provide and performs no external research.
 
+To delegate editorial choices, pass `--delegate` during preview, editorial checks, draft and final generation. It keeps any explicitly selected groups. Otherwise it picks the largest roles. You still review the complete graphic text.
+
 ## Choose groups and details
+
+Discovery combines engineers and developers when both occur and counts each profile once. An explicit narrower request stays narrow. A custom combined group keeps its label. Finance and fintech alone do not imply an investor role. Marketing roles include growth marketing and product marketing. The role dictionary recognizes selected translations such as “fundadora”, “ingénieur” and “investidora”. Review the displayed definitions and use your own terms for other local titles.
 
 The browser’s **Follower groups to explore** field accepts one to three comma-separated groups. Familiar group names like “Writers” have built-in synonyms in [focus.js](../focus.js). Other labels match that exact word or phrase. For more control, copy [the creative example](../examples/creative.json) to `private/highlights.json` and change the words. Leave the browser’s group field empty when the file supplies groups. In the CLI, replace `--focus` with `--highlights private/highlights.json`. Use only one of these switches.
 
@@ -104,6 +108,18 @@ For example, if 12 of 40 writer bios mention newsletters, that’s 30%. If 6 of 
 The generator looks for meaningful comparisons in explicit details and recurring words. It screens out words that define the group, generic phrases and trivial differences. A featured keyword comparison needs at least 30 bios on each side, five matching bios in the group and a share at least five percentage points higher than in the remaining bios. An externally verified count is a minimum. There’s no corresponding outside rate unless those profiles receive the same review.
 
 The PDF shows a short selection. Check the aggregate counts in `summary.json` after rendering. These are descriptive comparisons, and a small sample can give unstable estimates.
+
+## Workplace discovery
+
+The preview looks beyond the built-in logos for repeated organization names and handles. Review `workplaceResearchCandidates` in the private shortlist. The `mentions` count can include fans or former employees. The `current` count requires explicit role wording such as “Engineer at Tidal AI”. Both count distinct public profiles. Protected accounts, name-only records and ambiguous handles are excluded. The parser favors clear English role descriptions and can miss other wording.
+
+To feature an employer, check the organization and any aliases, then add an entry like this fictional example to your highlights file.
+
+```json
+{"employer":{"label":"Tidal AI","aliases":["@tidal_ai"]}}
+```
+
+Run the shortlist again with the revised file and a new output path. Check every entry in `matches` for the correct organization, current role and account. If a match is ambiguous, narrow the aliases or leave out the claim. The generator calculates the count directly from the export and requires at least three matches. You cannot supply a count. The headline describes what followers say in their bios. Team logos require separate evidence. Selecting another reviewed story with `--lead` changes both the graphic and the opening of each post.
 
 ## Optional financial figures and logos
 

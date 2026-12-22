@@ -22,7 +22,12 @@
       " nonempty bios. Groups can overlap. Match terms are examples.";
     el("review-note").hidden = !(
       choice.different &&
-      (model.reviewed || model.aum || model.raised || model.milestones.length || model.works.length)
+      (model.reviewed ||
+        model.aum ||
+        model.raised ||
+        model.milestones.length ||
+        model.works.length ||
+        model.employer)
     );
     el("notice").textContent = "Compare the findings, then choose which profiles to feature.";
     const option = (id, heading, groups) => {
@@ -63,7 +68,7 @@
     el("question").focus();
   }
   // Keep this step text-only. Render the chart and report only on approval.
-  function review(model) {
+  function review(model, profiles = [], employer) {
     hideChoices();
     el("poster").hidden = true;
     el("choose").hidden = false;
@@ -94,11 +99,37 @@
       for (const [v, t] of answers) elText("option", t, picker).value = v;
       return picker;
     }
+    const workplaces = WrapEmployers.discover(
+      profiles,
+      model.employer && employer ? [employer] : [],
+    );
+    if (workplaces.length) {
+      const notes = elText("details", "");
+      elText("summary", "Workplace leads from public bios · private", notes);
+      elText(
+        "p",
+        "Review the bios before using a count. A mention alone cannot establish employment. Use the employer field in your highlights file to feature a reviewed name.",
+        notes,
+      );
+      for (const item of workplaces) {
+        elText(
+          "p",
+          item.label +
+            " · " +
+            item.current +
+            " current role matches · " +
+            item.mentions +
+            " mentions",
+          notes,
+        );
+      }
+    }
     const story = WrapStory.plan(model);
     const headlineGroups = [...new Set(story.ordered.map((r) => r.group).filter(Boolean))];
     const headlineChoice =
       !story.collection &&
-      (headlineGroups.length > 1 || (headlineGroups.length && (model.raised || model.aum)))
+      (headlineGroups.length > 1 ||
+        (headlineGroups.length && (model.raised || model.aum || model.employer)))
         ? select("Which story should lead?", [
             ["", "Suggested headline"],
             ...headlineGroups.map((group) => [group, group]),
@@ -311,7 +342,8 @@
             throw Error("Check your highlights JSON and try again.");
           }
         }
-        const chosen = example ? [] : WrapFocus.simple(el("focus").value);
+        const delegate = !example && WrapModel.delegatedFocus(el("focus").value);
+        const chosen = example || delegate ? [] : WrapFocus.simple(el("focus").value);
         if (!example && chosen.length) {
           if (props.highlights?.focus)
             throw Error("Your research already includes groups. Clear the profile field.");
@@ -320,7 +352,15 @@
         if (ticket !== version) return;
         const data = WrapData.analyze(files);
         model = WrapModel.build(data, props);
-        if (!example && props.highlights?.focus) {
+        if (delegate && !props.highlights?.focus) {
+          const { topFocus } = WrapChoice.inspect(data, undefined, model);
+          if (topFocus.length)
+            model = WrapModel.build(data, {
+              ...props,
+              highlights: { ...props.highlights, focus: topFocus },
+            });
+        }
+        if (!example && props.highlights?.focus && !delegate) {
           const choice = WrapChoice.inspect(data, props.highlights.focus, model);
           if (choice.required)
             return ask(choice, model, (id) => {
@@ -329,10 +369,10 @@
                 id === "top" && choice.different
                   ? WrapModel.build(data, { ...props, highlights: { focus: choice.topFocus } })
                   : model;
-              review(chosenModel);
+              review(chosenModel, data.profiles, props.highlights?.employer);
             });
         }
-        if (!example) return review(model);
+        if (!example) return review(model, data.profiles, props.highlights?.employer);
       }
       const draft = WrapModel.caption(model);
       const art = document.createElement("canvas");

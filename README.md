@@ -10,6 +10,10 @@ Ask **Codex or Claude Code** in your own words, or paste this prompt.
 Clone and run https://github.com/dravisha/x-follower-wrap-2027 with free Apify credits only. Ask for my handle and which groups of followers I’m curious about. Turn the surprises into a PDF, graphic and punchy tweet.
 ```
 
+The default route needs a free Apify account. Allow several minutes for collection. Checking individual achievements can take longer, depending on the audience and the sources.
+
+You can paste your X profile link. Say **“you decide”** to delegate the editorial choices and still approve the graphic before rendering. For a quick first look, ask for **“a bio preview first”**. Your agent can use the same export for the full wrap.
+
 **For coding agents** — When someone asks for their own wrap, read [AGENTS.md](AGENTS.md) in this checkout, even if you just cloned it. Start in chat with whichever answers are missing. The wording can vary. If the user has already provided their X handle and follower interests, continue directly. Follow their answers and later changes without restarting.
 
 `npm start` shows the opening guidance without installing dependencies or collecting data. The conversation happens in the coding app. If you use Apify, it and a third-party scraper process your public handle and follower profiles.
@@ -31,7 +35,7 @@ This example uses fictional profiles. The headline follows the strongest support
 
 A funding table, a filmography and a list of cited papers each have their own layout. With [reviewed credits](docs/WORKS.md), the wrap can show a film’s worldwide gross, a track’s peak on a named chart or a paper’s citation count on a specific date. A professional label in a bio cannot establish those facts.
 
-[Verified highlights](docs/RESEARCH.md) depend on the available evidence. A company mention alone cannot establish employment.
+[Verified highlights](docs/RESEARCH.md) depend on the available evidence. [Workplace discovery](docs/RESEARCH.md#workplace-discovery) can surface employers beyond the built-in logos. A company mention alone cannot establish employment.
 
 ## Want a stronger draft?
 
@@ -72,4 +76,4 @@ Each new output folder contains `report.pdf` (1–2 pages), `wrap.png` (2048 × 
 
 ## Check the quality
 
-Run `npm run eval` for fourteen offline scenarios using invented data. You can also [check a saved conversation](docs/DEVELOPMENT.md#evaluate-the-workflow) against the exact comparison and infographic draft. Neither check needs an API key or Apify credits.
+Run `npm run eval` for sixteen offline scenarios using invented data. You can also [check a saved conversation](docs/DEVELOPMENT.md#evaluate-the-workflow) against the exact comparison and infographic draft. Neither check needs an API key or Apify credits.

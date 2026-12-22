@@ -11,10 +11,151 @@
     );
   }
 
-  function founderMatch(bio) {
-    return /(?<![\p{L}\p{N}_])(?:co[ -]?)?founders?(?![\p{L}\p{N}_])/iu.test(
-      withoutFounderOffice(bio),
+  // Reuse the same literal role spellings for discovery, group counts,
+  // broader themes and shortlist eligibility. Broader topics add terms below.
+  const roleTerms = {
+    founders: [
+      "founder",
+      "founders",
+      "cofounder",
+      "cofounders",
+      "co-founder",
+      "co-founders",
+      "fundador",
+      "fundadora",
+      "fundadores",
+      "fundadoras",
+      "cofundador",
+      "cofundadora",
+      "fondateur",
+      "fondatrice",
+      "cofondateur",
+      "cofondatrice",
+      "gründer",
+      "gründerin",
+      "mitgründer",
+      "mitgründerin",
+      "fondatore",
+      "oprichter",
+      "pendiri",
+      "संस्थापक",
+      "सहसंस्थापक",
+      "创始人",
+      "联合创始人",
+    ],
+    investors: [
+      "investor",
+      "investors",
+      "venture capitalist",
+      "VC",
+      "VCs",
+      "angel investor",
+      "general partner",
+      "venture partner",
+      "fund manager",
+      "inversor",
+      "inversora",
+      "inversionista",
+      "investidor",
+      "investidora",
+      "investisseur",
+      "investisseuse",
+      "investorin",
+      "निवेशक",
+      "投资人",
+    ],
+    engineers: [
+      "engineer",
+      "engineers",
+      "engineering",
+      "swe",
+      "sde",
+      "sre",
+      "swe1",
+      "swe2",
+      "swe3",
+      "sde1",
+      "sde2",
+      "sde3",
+      "ingeniero",
+      "ingeniera",
+      "engenheiro",
+      "engenheira",
+      "ingénieur",
+      "ingénieure",
+      "ingenieur",
+      "ingenieurin",
+      "इंजीनियर",
+      "工程师",
+    ],
+    developers: [
+      "developer",
+      "developers",
+      "programmer",
+      "programmers",
+      "coder",
+      "coders",
+      "dev",
+      "devs",
+      "desarrollador",
+      "desarrolladora",
+      "programador",
+      "programadora",
+      "desenvolvedor",
+      "desenvolvedora",
+      "développeur",
+      "développeuse",
+      "entwickler",
+      "entwicklerin",
+      "डेवलपर",
+      "开发者",
+    ],
+    marketers: [
+      "marketer",
+      "marketers",
+      "marketing",
+      "CMO",
+      "PMM",
+      "GTM",
+      "go-to-market",
+      "go to market",
+      "chief marketing officer",
+      "head of marketing",
+      "marketing lead",
+      "marketing manager",
+      "marketing director",
+      "marketing specialist",
+      "growth lead",
+      "head of growth",
+      "growth manager",
+      "growth hacker",
+      "growth strategist",
+      "demand generation",
+      "demand gen",
+      "brand manager",
+      "brand strategist",
+      "social media manager",
+      "media buyer",
+      "SEO specialist",
+      "SEO manager",
+      "mercadólogo",
+      "mercadóloga",
+      "mercadotecnia",
+      "मार्केटिंग",
+    ],
+  };
+  // These terms are fixed strings, never data from a profile or a user.
+  function roleMatch(...keys) {
+    const terms = keys.flatMap((k) => roleTerms[k]).join("|");
+    const pattern = new RegExp(
+      "(?<![\\p{L}\\p{M}\\p{N}_])(?:" + terms + ")(?![\\p{L}\\p{M}\\p{N}_])",
+      "iu",
     );
+    return (bio) => pattern.test(bio);
+  }
+  const founders = roleMatch("founders");
+  function founderMatch(bio) {
+    return founders(withoutFounderOffice(bio));
   }
 
   function hasFounderTerm(text) {
@@ -31,7 +172,8 @@
     [
       "Software & engineering",
       "Engineering",
-      /\b(?:engineers?|engineering|developers?|programmer|software|swe[123]?|sde[123]?|cto|sre)\b/i,
+      /\b(?:software|cto)\b/i,
+      roleMatch("engineers", "developers"),
     ],
     [
       "AI & machine learning",
@@ -43,12 +185,14 @@
     [
       "Marketing & growth",
       "Marketing",
-      /\b(?:marketer|marketing|growth|sales|distribution|gtm|go[ -]to[ -]market)\b/i,
+      /\b(?:growth|sales|distribution)\b/i,
+      roleMatch("marketers"),
     ],
     [
       "Finance & investing",
       "Investing",
-      /\b(?:vc|venture capital|investors?|investing|investment|finance|funds|markets|stocks?|fintech)\b/i,
+      /\b(?:venture capital|investing|investments?)\b/i,
+      roleMatch("investors"),
     ],
     [
       "Creative work",
@@ -59,7 +203,8 @@
   const stop = new Set(
     (
       "and the to in of for at my ex on with about is are prev co " +
-      "as by from or be am it we me our us an this that all you your he she they them his her " +
+      "as by from or be am it we me our us an this that all you your he she they them his her him hers theirs ours yours " +
+      "full stack front end " +
       "can have has was but not just here now formerly previously views own com https http www dm"
     ).split(" "),
   );
@@ -377,6 +522,7 @@
     bioSignals,
     withoutFounderOffice,
     hasFounderTerm,
+    roleTerms,
   });
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.WrapData = api;

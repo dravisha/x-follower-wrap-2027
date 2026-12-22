@@ -26,7 +26,7 @@ test("local PDF shares the two fictional sheets and embeds selectable text", asy
   const pages = await check(model, 2);
   for (const page of pages) assert.match(page, /Fictional example/);
   assert.match(pages[0], /48 profiles analyzed.*42 nonempty bios/);
-  assert.match(pages[1], /\$1\.8B.*\$6\.4B/);
+  assert.match(pages[1], /Top five founders among those checked.*\$1\.8B.*\$6\.4B/);
   for (const { label } of model.logos) assert.ok(pages[1].includes(label));
 });
 
@@ -38,7 +38,8 @@ test("sparse and selected-group reports fit one page without private profile fie
     build(sample, { highlights: require("../examples/creative.json") }),
     1,
   );
-  assert.match(page, /Selected groups.*50\.0%.*Writers.*Designers.*Educators/);
+  assert.match(page, /Selected groups.*50\.0%.*Writers.*Designers/);
+  assert.doesNotMatch(page, /Educators|\b0\.0%/);
   assert.doesNotMatch(page, /fictional/i);
 });
 

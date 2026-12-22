@@ -211,7 +211,7 @@
             : hasTopics
               ? "topics"
               : null);
-    const rows = m.themes.slice(0, 3);
+    const rows = m.themes.filter((t) => t.count > 0).slice(0, 3);
     const suffix = m.focus
       ? m.focus.overlap
         ? " · Groups overlap"
@@ -523,26 +523,35 @@
       const w = 1220 - left;
       const room = Math.min(h, 490);
       const start = y + (h - room) / 2;
+      // Bound the *whole* last row by the subtotal rule. A linked credit
+      // above the table reduces the available height by another 76 pixels.
+      const subtotal = n && (m.companyCount > n || lead);
+      const compact = room < 430;
+      const totalY = start + room - (compact ? 21 : 30);
+      const divider = totalY - (compact ? 47 : 49);
       if (n) {
         section("Company funding");
         text(
           left,
-          start + 56,
-          n === 5 ? "Top five founders who follow me" : "Founder companies",
-          32,
+          start + (compact ? 43 : 56),
+          n === 5 ? "Top five founders among those checked" : "Founders checked",
+          split ? 27 : 32,
           570,
           "left",
-          w - 140,
+          w - 110,
         );
-        right(1220, start + 55, "Funding", 132, grey, 23);
-        const rh = Math.min(65, (room - 150) / n);
+        right(1220, start + (compact ? 42 : 55), "Funding", 96, grey, 23);
+        const top = start + (compact ? 64 : 82);
+        const end = subtotal ? divider : start + room - 20;
+        const rh = Math.min(65, (end - top) / n);
         m.founders.forEach((a, i) => {
           row();
-          const yy = start + 82 + rh * i;
+          const yy = top + rh * i;
+          const baseline = yy + rh / 2 + 10;
           rect(left, yy, w, 1.35, hair);
-          label(left, yy + rh * 0.69, String(i + 1).padStart(2, "0"), 42, grey, 22);
-          text(left + 60, yy + rh * 0.69, a.label, 29, 490, "left", w - 225);
-          right(1220, yy + rh * 0.69, a.value, 156, ink, 30, 580);
+          label(left, baseline, String(i + 1).padStart(2, "0"), 42, grey, 22);
+          text(left + 60, baseline, a.label, 29, 490, "left", w - 225);
+          right(1220, baseline, a.value, 156, ink, 30, 580);
         });
       }
       if (m.aum) {
@@ -585,13 +594,20 @@
           -0.025,
         );
       }
-      if (n && (m.companyCount > n || lead)) {
+      if (subtotal) {
         section("Funding subtotal");
         row();
-        const base = start + room - 30;
-        rect(left, base - 49, w, 2, ink);
-        text(left, base, n === 5 ? "Top five combined" : "Total raised", 30, 590, "left", w - 180);
-        right(1220, base, m.raised, 175, ink, 36, 620);
+        rect(left, divider, w, 2, ink);
+        text(
+          left,
+          totalY,
+          n === 5 ? "Top five combined" : "Total raised",
+          30,
+          590,
+          "left",
+          w - 180,
+        );
+        right(1220, totalY, m.raised, 175, ink, 36, 620);
       }
     }
 
@@ -723,9 +739,13 @@
       m.demo
         ? "Fictional data for illustration. No real follower relationships or financial claims."
         : m.capitalNote ||
-            (finance
-              ? "Financial disclosures may cover different dates. Amounts are rounded. A follow implies no endorsement."
-              : "Based on follower bios and reviewed public sources. A follow does not imply endorsement."),
+            (m.employer
+              ? finance
+                ? "Workplaces are self-reported. Funding is rounded. Disclosure dates vary. A follow implies no endorsement."
+                : "Workplaces are self-reported in public bios. A follow implies no endorsement."
+              : finance
+                ? "Financial disclosures may cover different dates. Amounts are rounded. A follow implies no endorsement."
+                : "Based on follower bios and reviewed public sources. A follow does not imply endorsement."),
       1160,
       grey,
       21,

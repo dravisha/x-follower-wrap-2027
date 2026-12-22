@@ -2,7 +2,7 @@
 const assert = require("node:assert/strict");
 const { analyze } = require("../analysis");
 const { simple } = require("../focus");
-const { build, customize } = require("../model");
+const { build, customize, caption, fullPost } = require("../model");
 const { review } = require("../editorial");
 const { infographicDraft } = require("../render");
 
@@ -55,6 +55,77 @@ function collection(kind, group, context, measures) {
 }
 
 const cases = {
+  "A reviewed workplace beyond the logo list leads both posts, even with funding"() {
+    const rows = Array.from({ length: 100 }, (_, i) => ({
+      handle: "hidden_" + i,
+      bio:
+        i < 65
+          ? "Engineer at Tidal AI"
+          : i < 68
+            ? "Former engineer at Tidal AI"
+            : i < 72
+              ? "Fan of Tidal AI"
+              : "Founder",
+    }));
+    const audience = analyze([JSON.stringify(rows)]);
+    const [candidate] = require("../employers").discover(audience.profiles);
+    assert.deepEqual(candidate, { label: "Tidal AI", current: 65, mentions: 72 });
+    const m = build(audience, {
+      demo: true,
+      highlights: {
+        focus: simple("Founders, Engineers"),
+        employer: { label: candidate.label },
+        founders: [
+          {
+            ...source(72),
+            company: "Blue Orchard",
+            space: "Agriculture",
+            fundingUSD: 20e6,
+            asOf: "2025-01-01",
+          },
+        ],
+        milestones: [
+          {
+            ...source(72),
+            group: "Founders",
+            field: "Housing",
+            fact: "A founder built 45 tiny homes",
+          },
+        ],
+      },
+    });
+    for (const fact of [
+      "65 of my followers say they work at Tidal AI",
+      "A founder built 45 tiny homes",
+    ]) {
+      assert.ok(draft(m).Header.includes(fact));
+      for (const text of [caption(m), fullPost(m)]) {
+        assert.ok(text.startsWith("Fictional demo\n\n" + fact));
+        assert.equal(text.split(fact).length, 2);
+        assert.match(text, /\$20M/);
+        assert.doesNotMatch(text, /hidden_|\.invalid/);
+      }
+      customize(m, { lead: "Founders" });
+    }
+  },
+  "Full stack job descriptions and pronouns cannot become a story"() {
+    const rows = Array.from({ length: 120 }, (_, i) => ({
+      handle: "hidden_" + i,
+      bio:
+        i < 15
+          ? "Full stack developer. he/him"
+          : i < 80
+            ? "Developer. he/him"
+            : "Fintech engineer. he/him",
+    }));
+    const m = build(analyze([JSON.stringify(rows)]), {
+      demo: true,
+      highlights: { focus: simple("Developers, Engineers") },
+    });
+    for (const text of [Object.values(draft(m)).join("\n"), caption(m), fullPost(m)])
+      assert.doesNotMatch(text, /\b(?:he|him|full|stack)\b/i);
+    assert.equal(m.focus.sections.find((g) => g.label === "Developers").count, 80);
+  },
   "The strongest work can lead while the most common role stays first"() {
     const m = mixed();
     const first = draft(m);

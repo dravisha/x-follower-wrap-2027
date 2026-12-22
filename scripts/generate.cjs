@@ -13,6 +13,8 @@ const {
   customize,
   researchGaps,
   qualityAdvice,
+  profileHandle,
+  delegatedFocus,
 } = require("../model.js");
 const { questions } = require("../interview.js");
 const { infographicDraft } = require("../render.js");
@@ -23,9 +25,9 @@ const { comparison, imageText, reviewFile } = require("./review.cjs");
 
 // A coding agent may clone this repo mid-chat, before it has loaded the
 // project instructions. Keep startup local and return control to that chat.
-function start({ handle, focus }) {
-  const hasHandle = /^@?[A-Za-z0-9_]{1,15}$/.test(handle?.trim() || "");
-  const hasFocus = focus?.split(",").some((s) => s.trim());
+function start({ handle, focus, delegate }) {
+  const hasHandle = Boolean(profileHandle(handle));
+  const hasFocus = delegate || focus?.split(",").some((s) => s.trim());
   const question = "types of followers would you like to feature and learn more about?";
   const examples =
     "Pick up to three, like founders, engineers and investors, or writers and musicians. You can also say “surprise me.”";
@@ -46,6 +48,7 @@ function start({ handle, focus }) {
   console.log(
     "\nOnce both answers are known, continue at step 2. Letting you choose the groups counts as an answer. " +
       "Respect the user's scope. By default, check free Apify credits before collection. " +
+      "Explain up front that the default route needs Apify Free and that timing depends on export size and research depth. " +
       "Compare follower groups, verify the surprises and get approval for the full infographic text " +
       "before creating the PDF, graphic and punchy tweet.",
   );
@@ -60,6 +63,7 @@ async function run() {
       highlights: { type: "string" },
       out: { type: "string" },
       groups: { type: "string" },
+      delegate: { type: "boolean" },
       focus: { type: "string" },
       draft: { type: "boolean" },
       omit: { type: "string" },
@@ -80,14 +84,15 @@ async function run() {
   });
   // The coding agent interprets natural language in the original chat.
   // Never echo starter text or use it to select a collection or render mode.
-  if (Object.keys(values).every((key) => key === "handle" || key === "focus")) return start(values);
+  if (Object.keys(values).every((key) => ["handle", "focus", "delegate"].includes(key)))
+    return start(values);
   if (positionals.length)
     throw Error("Use starter text separately from data, demo and generation options.");
   values.out ??= "private/wrap";
   if (values.help) {
     console.log("Run npm start for the guided conversation in AGENTS.md.");
     console.log(
-      "node scripts/generate.cjs --input FILE [--input FILE] [--handle USER] [--focus GROUPS | --highlights FILE] [--preview | --editorial | --draft | --final] [--groups selected|top] [--lead GROUP] [--spotlight N] [--omit N,N] [--chart themes|pairs] [--bottom words|comparisons|milestones|teams|fields|topics] [--word-shares] [--review-file FILE.txt] [--renderer auto|browser|local] [--fictional] [--out NEW_FOLDER]\nUse --demo alone for fictional data.",
+      "node scripts/generate.cjs --input FILE [--input FILE] [--handle USER] [--focus GROUPS | --highlights FILE] [--preview | --editorial | --draft | --final] [--groups selected|top] [--delegate] [--lead GROUP] [--spotlight N] [--omit N,N] [--chart themes|pairs] [--bottom words|comparisons|milestones|teams|fields|topics] [--word-shares] [--review-file FILE.txt] [--renderer auto|browser|local] [--fictional] [--out NEW_FOLDER]\nUse --demo alone for fictional data.",
     );
     return;
   }
@@ -127,7 +132,10 @@ async function run() {
     }
   }
   // Delegating the group choice starts discovery, just like omitting --focus.
-  if (values.focus !== undefined && !/^surprise me[!.]?$/i.test(values.focus.trim()))
+  const delegated =
+    values.delegate ||
+    (delegatedFocus(values.focus) && !/^surprise me[.!]?$/i.test(values.focus.trim()));
+  if (values.focus !== undefined && !delegatedFocus(values.focus))
     highlights = { focus: require("../focus").simple(values.focus) };
   const data = analyze(input);
   const options = {
@@ -138,14 +146,23 @@ async function run() {
   let m = build(data, options);
   const preview =
     values.preview || (!values.demo && !values.final && !values.draft && !values.editorial);
-  if (preview || highlights?.focus || values.groups) {
+  if (preview || highlights?.focus || values.groups || delegated) {
     let choice = inspect(data, highlights?.focus, m);
+    // When the user delegates editorial choices, keep any explicit lineup.
+    // Never let delegation enable collection or bypass the image text review.
+    const autoChosen =
+      delegated && !values.groups && !choice.selected.length && choice.topFocus.length > 0;
+    if (autoChosen) {
+      m = build(data, { ...options, highlights: { ...highlights, focus: choice.topFocus } });
+      choice = inspect(data, choice.topFocus, m);
+    }
+    if (delegated && !values.groups && choice.selected.length) values.groups = "selected";
     if (values.groups === "selected" && !choice.selected.length)
       throw Error("Supply a focus list in --highlights to keep the selected groups.");
     if (values.groups === "top" && (!choice.selected.length || choice.different)) {
       if (!choice.topFocus.length)
         throw Error("No matching roles. Choose specific groups in --highlights.");
-      if (m.raised || m.aum || m.reviewed || m.milestones.length || m.works.length)
+      if (m.raised || m.aum || m.reviewed || m.milestones.length || m.works.length || m.employer)
         console.warn(
           "Switched groups. Separate achievement, financial and team research is omitted. Review it against the new lineup before adding it back.",
         );
@@ -154,7 +171,15 @@ async function run() {
     }
     const pending = choice.required && !values.groups;
     if (preview || pending) {
-      const text = comparison(m, choice, pending);
+      const leads = require("../employers").discover(
+        data.profiles,
+        highlights?.employer && m.employer ? [highlights.employer] : [],
+      );
+      const text = comparison(m, choice, pending, leads, autoChosen);
+      if (delegated)
+        console.log(
+          "Editorial choices delegated. Use the strongest supported findings, keep names private and show the full infographic text for approval.",
+        );
       const file = preview && values["review-file"];
       if (file) {
         reviewFile(file, text);
@@ -170,9 +195,10 @@ async function run() {
         console.log(text);
         return;
       }
-      const prompts = pending
-        ? []
-        : questions(m, { ...choice, required: false, decided: Boolean(values.groups) });
+      const prompts =
+        pending || delegated
+          ? []
+          : questions(m, { ...choice, required: false, decided: Boolean(values.groups) });
       if (file) {
         console.log("\n```text\n" + text + "```");
         if (prompts.length) {

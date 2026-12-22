@@ -11,6 +11,12 @@ import sys
 from urllib.parse import urlencode
 
 
+if __name__ == "__main__":
+    from profile_input import profile_handle
+else:
+    from scripts.profile_input import profile_handle
+
+
 class ExportError(Exception):
     """A safe, user-facing error. Never include raw X responses or headers."""
 
@@ -94,14 +100,14 @@ def collect(handle, token, limit, page_cap, rows):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("handle", help="your public X username")
+    parser.add_argument("handle", help="your public X username or profile link")
     parser.add_argument("--limit", type=int, default=100, help="maximum rows, default 100")
     parser.add_argument("--output", type=Path, default=Path("private/followers.json"))
     parser.add_argument("--confirm", action="store_true", help="allow billable X API reads")
     args = parser.parse_args(argv)
-    handle = args.handle.removeprefix("@")
-    if not re.fullmatch("[A-Za-z0-9_]{1,15}", handle):
-        parser.error("Expected a username, optionally starting with @.")
+    handle = profile_handle(args.handle)
+    if not handle:
+        parser.error("Expected an X username or profile link.")
     if not 1 <= args.limit <= 100_000:
         parser.error("--limit must be between 1 and 100000.")
     if args.output.suffix.lower() != ".json":

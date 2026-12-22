@@ -86,7 +86,7 @@ function compose(m, c) {
     }
     c.restore();
   }
-  function donut(x, y, p) {
+  function donut(x, y, p, radius = 35) {
     if (!c) return;
     for (const [fraction, col] of [
       [1, "#e1e1e1"],
@@ -94,8 +94,8 @@ function compose(m, c) {
     ]) {
       c.beginPath();
       c.strokeStyle = col;
-      c.lineWidth = 11;
-      c.arc(x, y, 35, -Math.PI / 2, Math.PI * (fraction * 2 - 0.5));
+      c.lineWidth = Math.min(31, radius * 0.31);
+      c.arc(x, y, radius, -Math.PI / 2, Math.PI * (fraction * 2 - 0.5));
       c.stroke();
     }
   }
@@ -160,45 +160,107 @@ function compose(m, c) {
   );
   ring(1094, 142);
   rect(60, 269, 1160, 2);
-  section("Audience percentages");
-  const terms = m.themes.length > 0;
+  const n = m.founders.length;
+  const matched = m.themes.filter((g) => g.count > 0);
+  const writing = m.writing.filter((g) => g.count > 0).sort((a, b) => b.count - a.count);
+  const lengths = m.groups.filter((g) => g.count > 0);
+  const groups = m.focus?.sections.filter((g) => g.count > 0) || [];
+  const share = "Share of " + num(m.withBio) + (m.withBio === 1 ? " bio" : " bios");
+  const terms = matched.length > 0;
   const themes = terms
-    ? m.themes
+    ? matched
     : [
         m.groups[0],
         m.groups[1],
         { label: "11+ words", count: m.groups.slice(2).reduce((a, b) => a + b.count, 0) },
-      ];
-  title(
-    60,
-    328,
-    m.focus
+      ].filter((g) => g.count > 0);
+  const heading = !terms
+    ? "Bio length"
+    : m.focus
       ? "Groups in my audience"
-      : terms
-        ? themes.length === 3
-          ? "Top three themes in follower bios"
-          : "Themes in follower bios"
-        : "How long are the bios?",
-    670,
-  );
+      : themes.length === 3
+        ? "Top three themes in follower bios"
+        : "Themes in follower bios";
   const overlap = m.focus
     ? m.focus.overlap > 0
       ? " · Groups overlap"
       : ""
-    : themes.length > 1 && m.overlaps.length
+    : terms && themes.length > 1 && m.overlaps.length
       ? " · Topics overlap"
       : "";
-  note(1220, 326, "Share of " + num(m.withBio) + " bios" + overlap, 464, "right");
+  const sparse =
+    !plan.headline &&
+    !m.bottom &&
+    !m.chart &&
+    !m.insights.length &&
+    !m.fields.diverse &&
+    !m.logos.length &&
+    !(m.topics?.length >= 2) &&
+    (m.withBio < 20 ||
+      !m.words.length ||
+      (!writing.length && !groups.some((g) => g.words.length) && !m.overlaps.length));
+  if (sparse) {
+    // One or two charts, sized to the actual evidence. Skip empty groups,
+    // keyword panels and writing-style placeholders on small exports.
+    const charts = [];
+    if (terms) charts.push([heading, matched, share + overlap]);
+    if (m.words.length)
+      charts.push([
+        "Most common keywords",
+        m.words,
+        m.wordShare ? "Share of bios containing each word" : "Number of bios containing each word",
+      ]);
+    if (writing.length && charts.length < 2)
+      charts.push(["How people write their bios", writing, share]);
+    if (!charts.length) charts.push(["Bio length", lengths, share]);
+    const rows = charts.reduce((n, [, items]) => n + items.length, 0);
+    const span = (1250 - charts.length * 124) / rows;
+    let top = 290;
+    for (const [name, items, sub] of charts) {
+      section(name === heading ? "Audience percentages" : name);
+      title(60, top + 60, name, 665);
+      note(1220, top + 59, sub, 460, "right");
+      top += 124;
+      const size = Math.min(88, span * 0.35);
+      for (const { label, count } of items) {
+        row();
+        const y = top + span * 0.46;
+        const words = items === m.words;
+        const measure =
+          words && !m.wordShare
+            ? num(count) + (count === 1 ? " bio" : " bios")
+            : percent(count, m.withBio);
+        if (span >= 450) {
+          const cy = top + span * 0.43;
+          const radius = Math.min(200, span * 0.24);
+          donut(70 + radius, cy, count / m.withBio, radius);
+          const x = 155 + 2 * radius;
+          text(x, cy - 23, label, 50, 530, "left", 1220 - x);
+          text(x, cy + 93, measure, 112, 540, "left", 1220 - x, black, -0.06);
+          top += span;
+          continue;
+        }
+        text(60, y, label, size, 540, "left", 770, black, -0.04);
+        text(1220, y, measure, size, 530, "right", 360, black, -0.05);
+        rect(60, y + span * 0.15, 1160, 14, "#eee");
+        rect(60, y + span * 0.15, (1160 * count) / m.withBio, 14);
+        top += span;
+      }
+    }
+    return finish();
+  }
+  section("Audience percentages");
+  title(60, 328, heading, 670);
+  note(1220, 326, share + overlap, 464, "right");
   themes.forEach(({ label, count }, i) => {
     row();
     const x = 60 + (i * 1195) / themes.length;
     donut(x + 43, 408, count / m.withBio);
-    text(x, m.focus ? 473 : 489, label, 29, 540, "left", 370);
+    text(x, groups.length ? 473 : 489, label, 29, 540, "left", 370);
     text(x + 102, 431, percent(count, m.withBio), 69, 500, "left", 279, black, -0.052);
-    if (m.focus) note(x, 506, m.focus.sections[i].definition, 365);
+    if (groups.length) note(x, 506, groups[i].definition, 365);
   });
   rect(60, 531, 1160, 1.8);
-  const n = m.founders.length;
   const feature = m.insights[0];
   const bottom =
     m.bottom ||
@@ -222,7 +284,6 @@ function compose(m, c) {
     const right = n ? m.founders : broader ? m.report.themes.slice(0, 5) : pairs;
     if (!m.words.length) {
       note(60, 709, "No repeated keywords found.", 530);
-      note(60, 748, "Try a larger sample.", 530);
     }
     const bar = m.words.some((w) => w.label.length > 10) ? 293 : 205;
     m.words.forEach(({ label, count }, i) => {
@@ -240,7 +301,7 @@ function compose(m, c) {
         595,
         n
           ? n === 5
-            ? "Top five founders who follow me"
+            ? "Top five founders among those checked"
             : n === 1
               ? "A founder who follows me"
               : counts[n] + " founders who follow me"
@@ -252,8 +313,14 @@ function compose(m, c) {
       note(683, 637, n ? "Space" : broader ? "Theme" : "Both themes in one bio", 355);
       note(1219, 637, n ? "Funding" : "Share of bios", 172, "right");
     } else {
-      title(683, 595, "About this sample", 535);
-      note(683, 650, num(m.withBio) + " profiles include a bio.", 530);
+      title(683, 595, "About these profiles", 535);
+      note(
+        683,
+        650,
+        num(m.withBio) +
+          (m.withBio === 1 ? " profile includes a bio." : " profiles include a bio."),
+        530,
+      );
       note(683, 695, "There isn’t a repeated topic pair yet.", 530);
       note(683, 740, "Shares exclude blank bios.", 530);
     }
@@ -322,19 +389,12 @@ function compose(m, c) {
             percent(feature.outside, m.withBio - feature.base) +
             " of all other bios",
         );
-      } else if (m.focus && m.themes.length > 1 && m.focus.overlap) {
+      } else if (m.focus && groups.length > 1 && m.focus.overlap) {
         stat(
           "left",
           percent(m.focus.overlap, m.focus.total),
           "of bios in the selected groups",
           "matched at least two of them",
-        );
-      } else if (m.words.length && m.words[0].count >= 5) {
-        stat(
-          "left",
-          percent(m.words[0].count, m.withBio),
-          "of nonempty bios contain",
-          "the word “" + m.words[0].label + "”",
         );
       } else
         stat("left", percent(m.withBio, m.total), "of the profiles I analyzed", "include a bio");
@@ -371,7 +431,7 @@ function compose(m, c) {
               percent(feature.outside, m.withBio - feature.base) +
               " of all other bios",
           );
-      } else if (m.focus && m.focus.total && m.themes.length > 1) {
+      } else if (m.focus && m.focus.total && groups.length > 1) {
         stat(
           "right",
           percent(m.focus.total, m.withBio),
@@ -504,7 +564,7 @@ function compose(m, c) {
         text(1220, y, percent(d.outside, m.withBio - d.base), 30, 460, "right", 180);
       }
     });
-  } else if (m.focus && m.focus.sections.some((s) => s.words.length)) {
+  } else if (groups.some((s) => s.words.length)) {
     section("Group keywords");
     title(60, 1206, "Other words these groups use");
     note(
@@ -513,9 +573,8 @@ function compose(m, c) {
       "Share of bios within each group. The terms used to find the group are excluded.",
       1160,
     );
-    for (const [i, group] of m.focus.sections.entries()) {
-      row();
-      const span = 1195 / m.themes.length;
+    for (const [i, group] of groups.entries()) {
+      const span = 1195 / groups.length;
       row();
       const x = 60 + i * span;
       title(x, 1326, group.label, span - 53);
@@ -530,32 +589,35 @@ function compose(m, c) {
       });
     }
   } else {
-    section("Writing styles");
-    title(60, 1206, "How people write their bios");
-    note(60, 1252, "Each bio can include more than one of these.", 1160);
-    [...m.writing]
-      .sort((a, b) => b.count - a.count)
-      .forEach(({ label, count }, i) => {
-        row();
-        const x = 60 + 297 * i;
-        text(x, 1370, percent(count, m.withBio), 57, 530, "left", 263, black, -0.044);
-        rect(x, 1404, 254, 10, "#eee");
-        rect(x, 1404, (254 * count) / m.withBio, 10);
-        text(x, 1475, label, 30, 500, "left", 260);
-      });
+    const content = writing.length ? writing : lengths;
+    section(writing.length ? "Writing styles" : "Bio length");
+    title(60, 1206, writing.length ? "How people write their bios" : "Bio length");
+    note(60, 1252, writing.length ? "Each bio can include more than one of these." : share, 1160);
+    const span = 1195 / content.length;
+    content.forEach(({ label, count }, i) => {
+      row();
+      const x = 60 + span * i;
+      text(x, 1370, percent(count, m.withBio), 57, 530, "left", span - 35, black, -0.044);
+      rect(x, 1404, span - 35, 10, "#eee");
+      rect(x, 1404, ((span - 35) * count) / m.withBio, 10);
+      text(x, 1475, label, 30, 500, "left", span - 35);
+    });
   }
-  rect(60, 1539, 1160, 1.2, hair);
-  section("Footnote");
-  const footer = m.demo
-    ? "Fictional data for illustration. No real follower relationships or financial claims."
-    : m.capitalNote ||
-      (m.milestones.length || m.insights.some((d) => d.checked)
-        ? "Based on follower bios and reviewed public sources. A follow does not imply endorsement."
-        : n || m.aum
-          ? "X bios and user-supplied public sources. Figures are rounded and may reflect different reporting dates."
-          : "Based on nonempty bios. A match can describe a current role, a past role or an interest.");
-  text(60, 1575, footer, 20, 410, "left", 1160, muted, -0.01);
-  if (!c) return capture();
+  return finish();
+  function finish() {
+    rect(60, 1539, 1160, 1.2, hair);
+    section("Footnote");
+    const footer = m.demo
+      ? "Fictional data for illustration. No real follower relationships or financial claims."
+      : m.capitalNote ||
+        (m.milestones.length || m.insights.some((d) => d.checked)
+          ? "Based on follower bios and reviewed public sources. A follow does not imply endorsement."
+          : n || m.aum
+            ? "X bios and user-supplied public sources. Figures are rounded and may reflect different reporting dates."
+            : "Based on nonempty bios. A match can describe a current role, a past role or an interest.");
+    text(60, 1575, footer, 20, 410, "left", 1160, muted, -0.01);
+    if (!c) return capture();
+  }
 }
 
 if (typeof module !== "undefined") module.exports = { paintWrap, infographicDraft };

@@ -238,11 +238,39 @@ class ExportTests(unittest.TestCase):
         self.assertIn("Treat this export as a sample", out.getvalue())
         self.assertEqual(sum(c.args[0].get_method() == "POST" for c in api.call_args_list), 1)
 
+    def test_displayed_follower_counter(self):
+        for count in ("11,500", "11500", "11.5K", "11.50k"):
+            self.assertEqual(apify.displayed_count(count), 11500)
+        self.assertEqual(apify.displayed_count("1.2M"), 1200000)
+        for invalid in ("1,2", "11.5", "abc", "1Kk", "2e3"):
+            with self.assertRaises(apify.Error):
+                apify.displayed_count(invalid)
+
+    def test_rounded_count_cannot_override_actual_limits(self):
+        for limit, capacity, limited in [(0, 33333, False), (0, 11488, True), (11488, 33333, True)]:
+            with redirect_stdout(io.StringIO()) as out:
+                apify.coverage_notice(11488, limit, capacity, 11500, False)
+            self.assertIn("rounding", out.getvalue())
+            self.assertEqual("as a sample" in out.getvalue(), limited)
+            self.assertNotIn("export is complete", out.getvalue())
+
+    def test_profile_urls_use_the_same_dry_run_and_reject_other_links(self):
+        for value in ["https://x.com/Sample?s=20", "twitter.com/Sample/", "@Sample"]:
+            with redirect_stdout(io.StringIO()) as out:
+                apify.main(self.base + [value, "--max-usd", "1"])
+            self.assertIn("@Sample,", out.getvalue())
+            self.assertNotIn("s=20", out.getvalue())
+        for value in ["x.com/home", "https://x.com/s/status/7", "x.com.example.org/name",
+                      "https://name@x.com/other", "https://x.com/../someone"]:
+            with self.assertRaisesRegex(apify.Error, "X handle"):
+                apify.main(self.base + [value, "--max-usd", "1"])
+
     def test_close_to_cap_warns_even_if_expected_count_reached(self):
         with redirect_stdout(io.StringIO()) as out:
             apify.coverage_notice(19997, 0, 19999, 19997, False)
         self.assertIn("close to the estimated spending cap", out.getvalue())
-        self.assertIn("sample", out.getvalue())
+        self.assertNotIn("as a sample", out.getvalue())
+        self.assertIn("expected count was reached", out.getvalue())
 
     def test_dry_run_does_nothing(self):
         with patch.object(apify, "request") as api, redirect_stdout(io.StringIO()) as notice:
@@ -306,7 +334,8 @@ class ExportTests(unittest.TestCase):
         text = notice.getvalue()
         self.assertIn("up to 2 profiles", text)
         self.assertIn("matches the estimated spending cap", text)
-        self.assertIn("Treat this export as a sample", text)
+        self.assertNotIn("as a sample", text)
+        self.assertIn("expected count was reached", text)
         self.assertEqual(api.call_count, 7)
         posts = [call.args[0] for call in api.call_args_list if call.args[0].get_method() == "POST"]
         self.assertEqual(len(posts), 1)

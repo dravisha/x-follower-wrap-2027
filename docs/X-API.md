@@ -2,6 +2,8 @@
 
 Use this route for your own public account if you have X developer access. The script uses Python 3.10+ and its standard library. Already have a list of names and bios? Open `index.html` and import your file directly to skip API charges.
 
+You can supply a username or a direct X or Twitter profile link. Quote the link in a shell command. The script reads the username locally and rejects status or search links.
+
 ## 1. Preview the run
 
 Run from the repo folder. Replace `YOUR_HANDLE` with your X username. This preview makes **zero requests** and needs no credentials.

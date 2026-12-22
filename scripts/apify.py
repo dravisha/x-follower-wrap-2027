@@ -15,6 +15,11 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+if __name__ == "__main__":
+    from profile_input import profile_handle
+else:
+    from scripts.profile_input import profile_handle
+
 ACTOR = "3bgHezKiaAzJ9fidR"  # arjun_code/x-twitter-followers-followings-scraper
 BASE = "https://api.apify.com/v2"
 FIELDS = "status,source_screen_name,relationship_type,user_id,screen_name,name,description,protected"
@@ -209,10 +214,29 @@ def check_budget(maximum, credit, target, allow_partial):
     return maximum, capacity
 
 
+def displayed_count(value):
+    """Parse the public counter. Never use a rounded number as a collection limit."""
+    if not value:
+        return None
+    if re.fullmatch(r"(?:[0-9]{1,12}|[0-9]{1,3}(?:,[0-9]{3}){1,3})", value):
+        return int(value.replace(",", ""))
+    match = re.fullmatch(r"([0-9]{1,6}(?:[.][0-9]{1,3})?)([KkMm])", value)
+    if not match:
+        raise Error("Use a positive --expected-followers count such as 11500, 11,500 or 11.5K.")
+    return int(Decimal(match[1]) * (1000 if match[2].lower() == "k" else 1_000_000))
+
+
 def coverage_notice(count, limit, capacity, expected, allow_partial):
     reasons = []
+    # A successful, unlimited export can differ from a rounded, moving
+    # profile counter. A small discrepancy alone proves neither outcome.
     if expected and count < expected:
-        reasons.append(f"Downloaded {count:,} of {expected:,} expected followers.")
+        if expected - count <= max(1, expected // 100):
+            print(f"Downloaded {count:,} profiles. X displayed about {expected:,}. "
+                  "The difference may reflect rounding or changes in follower count. "
+                  "Check the run log for completeness.")
+        else:
+            reasons.append(f"Downloaded {count:,} of {expected:,} expected followers.")
     if limit and count >= limit:
         reasons.append("The export reached the requested profile limit.")
     elif limit and count < limit and not expected:
@@ -223,6 +247,9 @@ def coverage_notice(count, limit, capacity, expected, allow_partial):
                        else "The row count is close to the estimated spending cap.")
     if allow_partial and (capacity is None or not expected):
         reasons.append("Full coverage could not be verified.")
+    if expected and count >= expected and not limit and reasons:
+        print(*reasons, "The expected count was reached. Check the run log for any truncation.")
+        return
     if reasons:
         print(*reasons, "Treat this export as a sample. Check the existing run's log and charges "
               "in Apify Console before considering another run.")
@@ -298,7 +325,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("handle", nargs="?")
     parser.add_argument("--limit", type=int, help="Profiles to request (default 100, 0 = all)")
-    parser.add_argument("--expected-followers", type=int, help="Follower count shown on the X profile")
+    parser.add_argument("--expected-followers", help="Follower count on X, e.g. 11500 or 11.5K")
     parser.add_argument("--allow-partial", action="store_true",
                         help="Accept a sample if coverage is unknown or the cap may fall short")
     parser.add_argument("--max-usd", type=cost,
@@ -315,7 +342,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.json and not args.check_credit:
         raise Error("Use --json only with --check-credit.")
-    expected = args.expected_followers
+    expected = displayed_count(args.expected_followers)
     if expected is not None and expected <= 0:
         raise Error("Use a positive --expected-followers count.")
     if args.prompt_token and (args.check_credit or args.confirm):
@@ -338,9 +365,9 @@ def main(argv=None):
             raise Error("Use --run-id with --output, --confirm and optionally --expected-followers.")
         summary = "Download an existing run only."
     else:
-        if not re.fullmatch(r"@?[A-Za-z0-9_]{1,15}", args.handle or ""):
-            raise Error("Supply a valid X handle.")
-        args.handle = args.handle.lstrip("@")
+        args.handle = profile_handle(args.handle)
+        if not args.handle:
+            raise Error("Supply a valid X handle or profile link.")
         limit = 100 if args.limit is None else args.limit
         if limit < 0:
             raise Error("Use a nonnegative --limit.")

@@ -4,12 +4,12 @@ const { num, percent } = require("../model");
 
 // Keep each discovery attached to its share, including on the first turn
 // where the user has not yet agreed on which groups to feature.
-function comparison(m, choice, pending) {
+function comparison(m, choice, pending, leads = [], autoChosen = false) {
   const lines = [
     (m.demo ? "Fictional demo · " : "") +
       [
-        num(m.total) + " profiles",
-        num(m.withBio) + " nonempty bios",
+        num(m.total) + (m.total === 1 ? " profile" : " profiles"),
+        num(m.withBio) + (m.withBio === 1 ? " nonempty bio" : " nonempty bios"),
         num(m.duplicates) + (m.duplicates === 1 ? " duplicate" : " duplicates"),
         num(m.skipped) + " skipped",
       ].join(" · "),
@@ -31,13 +31,38 @@ function comparison(m, choice, pending) {
       );
     }
   }
-  show("Follower profile groups you chose", choice.selected);
-  if (pending && choice.different)
+  show(
+    autoChosen ? "Largest follower profile groups found" : "Follower profile groups you chose",
+    choice.selected,
+  );
+  if (
+    (pending || (choice.selected.every((g) => !g.count) && choice.selected.length)) &&
+    choice.different
+  )
     show(
       "Other follower profiles that ranked higher",
       choice.top.filter((g) => !choice.selected.includes(g)),
     );
   else if (!choice.selected.length) show("Largest follower profile groups found", choice.top);
+  // Keep account handles and the underlying evidence in the private shortlist.
+  const candidates = leads.filter((r) => r.current >= 3 && !r.label.startsWith("@")).slice(0, 3);
+  if (candidates.length) {
+    lines.push("", "Workplace leads from public bios · Check the matches before publishing");
+    for (const r of candidates)
+      lines.push(
+        r.label +
+          " · " +
+          num(r.current) +
+          " describe a current role · " +
+          num(r.mentions) +
+          " mention the name",
+      );
+  } else if (leads.length) {
+    lines.push(
+      "",
+      "Repeated names or handles found. Review the private workplace shortlist for possible affiliations.",
+    );
+  }
   if (pending) lines.push("", choice.reason, choice.question);
   return lines.join("\n") + "\n";
 }

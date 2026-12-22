@@ -4,21 +4,69 @@
   "use strict";
   const api = typeof module !== "undefined" ? require("./analysis") : globalThis.WrapData;
   const common = {
-    founders: ["founder", "founders", "cofounder", "cofounders", "co-founder", "co-founders"],
-    investors: [
-      "investor",
-      "investors",
-      "venture capitalist",
-      "VC",
-      "angel investor",
-      "general partner",
+    ...api.roleTerms,
+    designers: [
+      "designer",
+      "designers",
+      "ux",
+      "ui",
+      "product design",
+      "diseñador",
+      "diseñadora",
+      "designerin",
+      "डिज़ाइनर",
+      "设计师",
     ],
-    engineers: ["engineer", "engineers", "engineering", "swe", "sde"],
-    developers: ["developer", "developers", "programmer", "programmers", "coder"],
-    designers: ["designer", "designers", "ux", "ui", "product design"],
-    writers: ["writer", "writers", "novelist", "author", "authors", "copywriter"],
-    researchers: ["researcher", "researchers", "research scientist", "research fellow"],
-    educators: ["educator", "educators", "teacher", "teachers", "professor", "lecturer"],
+    writers: [
+      "writer",
+      "writers",
+      "novelist",
+      "author",
+      "authors",
+      "copywriter",
+      "escritor",
+      "escritora",
+      "écrivain",
+      "écrivaine",
+      "autorin",
+      "लेखक",
+      "लेखिका",
+      "作家",
+    ],
+    researchers: [
+      "researcher",
+      "researchers",
+      "research scientist",
+      "research fellow",
+      "investigador",
+      "investigadora",
+      "pesquisador",
+      "pesquisadora",
+      "chercheur",
+      "chercheuse",
+      "forscher",
+      "forscherin",
+      "शोधकर्ता",
+      "研究员",
+    ],
+    educators: [
+      "educator",
+      "educators",
+      "teacher",
+      "teachers",
+      "professor",
+      "lecturer",
+      "profesor",
+      "profesora",
+      "professora",
+      "professeur",
+      "professeure",
+      "lehrer",
+      "lehrerin",
+      "शिक्षक",
+      "शिक्षिका",
+      "教师",
+    ],
     creators: ["creator", "creators", "youtuber", "streamer", "podcaster"],
     artists: ["artist", "artists", "illustrator", "painter", "sculptor"],
     actors: ["actor", "actress", "voice actor", "actors", "actresses"],
@@ -33,6 +81,13 @@
       "undergraduate",
       "doctoral candidate",
       "students",
+      "estudiante",
+      "estudante",
+      "étudiant",
+      "étudiante",
+      "studentin",
+      "विद्यार्थी",
+      "学生",
     ],
   };
   // Old highlights could count "machine learning" or "exploring" as a person's
@@ -78,13 +133,28 @@
       );
     return { ...group, label: "Students", terms: common.students, narrowedStudents: true };
   }
+  const technicalLabel = "Engineers & developers";
+  const technicalTerms = [
+    ...new Set(["engineer", "developer", "swe", ...common.engineers, ...common.developers]),
+  ];
+  const combinedTechnical = (label) =>
+    /^(?:engineers?|engineering)\s*(?:&|and|\+|\/)\s*(?:developers?|devs?)$/i.test(label) ||
+    /^(?:developers?|devs?)\s*(?:&|and|\+|\/)\s*(?:engineers?|engineering)$/i.test(label);
+
   function simple(s) {
     return s
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean)
       .map((label) => {
-        const key = label.toLowerCase();
+        if (combinedTechnical(label)) return { label, terms: technicalTerms };
+        const role = label.toLowerCase();
+        const key =
+          role === "marketing"
+            ? "marketers"
+            : Object.hasOwn(api.roleTerms, role + "s")
+              ? role + "s"
+              : role;
         return studentGroup({ label, terms: Object.hasOwn(common, key) ? common[key] : [label] });
       });
   }
@@ -100,7 +170,9 @@
     for (const term of terms) {
       const text = api
         .normalizeBio(term)
-        .replace(/\b(?:ai|ml|ux|ui|sde|swe|vc|cto|ceo)\b/g, (abbr) => abbr.toUpperCase())
+        .replace(/\b(?:ai|ml|ux|ui|sde|swe|vc|cto|ceo|cmo|pmm|gtm)\b/g, (abbr) =>
+          abbr.toUpperCase(),
+        )
         .replace(/\bphd\b/g, "PhD");
       const key = text.replace(/[ -]|s$/g, "");
       if (!examples.has(key)) examples.set(key, text);
@@ -119,7 +191,7 @@
   function matcher(terms) {
     const words = validateTerms(terms).map((clean) => clean.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
     const pattern = new RegExp(
-      "(?:^|[^\\p{L}\\p{N}_])(?:" + words.join("|") + ")(?![\\p{L}\\p{N}_])",
+      "(?:^|[^\\p{L}\\p{M}\\p{N}_])(?:" + words.join("|") + ")(?![\\p{L}\\p{M}\\p{N}_])",
       "u",
     );
     // Apply the role exclusion regardless of the display label or whether this
@@ -198,6 +270,7 @@
   );
   const roleVariants = {
     founders: ["cofounder", "founder", "founded"],
+    marketers: ["marketing", "marketer", "marketers"],
     engineers: ["engineering", "engineer"],
     developers: ["developing", "developer", "programming"],
     writers: ["write", "writing", "writer"],
@@ -210,7 +283,11 @@
   };
   function groupKeywords(group, totals) {
     const role = group.label.toLowerCase();
-    const variants = Object.hasOwn(roleVariants, role) ? roleVariants[role] : [];
+    const variants = combinedTechnical(role)
+      ? [...roleVariants.engineers, ...roleVariants.developers]
+      : Object.hasOwn(roleVariants, role)
+        ? roleVariants[role]
+        : [];
     const defining = new Set(
       [group.label, ...group.terms, ...variants]
         .join(" ")
@@ -298,7 +375,7 @@
       overlap: [...seen.values()].filter((n) => n > 1).length,
     };
   }
-  const exposed = { common, simple, members, summarize };
+  const exposed = { common, simple, members, summarize, technicalLabel, combinedTechnical };
   if (typeof module !== "undefined") module.exports = exposed;
   else globalThis.WrapFocus = exposed;
 })();

@@ -21,13 +21,14 @@
   }
 
   function audience(p, m) {
-    if (!m.themes.length) return;
+    const matches = m.themes.filter((t) => t.count > 0);
+    if (!matches.length) return;
     const grouped = !!m.focus;
     const overlaps = grouped ? m.focus.overlap : m.overlaps.length;
     const caption = "Share of nonempty bios" + (overlaps ? " · Categories overlap" : "");
     const block = section(p, grouped ? "Selected groups" : "Top themes", caption);
     const grid = box(block, "groups");
-    for (const item of m.themes) {
+    for (const item of matches) {
       const group = box(grid, "group");
       add(group, "b", percent(item.count, m.withBio));
       add(group, "h3", item.label);
@@ -121,7 +122,13 @@
 
   function achievements(p, milestones) {
     if (!milestones.length) return;
-    const block = section(p, "Standout followers", "Reviewed roles and achievements");
+    const block = section(
+      p,
+      "Standout followers",
+      milestones.some((s) => s.employer)
+        ? "Includes self-reported workplaces"
+        : "Reviewed roles and achievements",
+    );
     for (const { field, fact } of milestones) {
       const row = box(block, "credit");
       add(row, "b", field);
@@ -136,8 +143,8 @@
     if (n > 1) {
       const ranking = section(
         p,
-        more ? "Top five companies founded by followers" : "Companies founded by followers",
-        "Industry and funding raised",
+        n === 5 ? "Top five founders among those checked" : "Companies founded by followers",
+        "Funding by industry",
       );
       for (const [i, f] of m.founders.entries()) {
         const row = box(ranking, "funding");
@@ -252,7 +259,11 @@
       (works.length && sections) ||
       (sections >= 2 &&
         (m.founders.length + teams >= 4 || sections === 3 || milestones.length >= 2));
-    const separate = substantial && !!(m.themes.length || m.words.length || milestones.length);
+    const hasMatches = m.themes.some((item) => item.count > 0);
+    const shortWorkplaceStory =
+      plan.lead?.employer && milestones.length === 1 && !works.length && !vc && teams <= 5;
+    const separate =
+      substantial && !shortWorkplaceStory && !!(hasMatches || m.words.length || milestones.length);
     const compact = !separate && (m.raised || vc);
     const leadFact = !plan.collection && plan.lead && !plan.lead.standalone ? plan.lead.fact : null;
     const p = page(leadFact || (plan.collection ? plan.headline : "Who follows me on X?"));
@@ -303,7 +314,7 @@
       vocabulary(p, m, compact || reviewed);
     if (!reviewed || (!works.length && !compact))
       findings(p, m, compact || (milestones.length > 0 && !separate && teams));
-    if (!reviewed && !sections && !m.themes.length && !m.words.length && !m.insights?.length) {
+    if (!reviewed && !sections && !hasMatches && !m.words.length && !m.insights?.length) {
       const sparse = section(p, "No recurring keywords yet");
       add(
         sparse,
@@ -326,7 +337,9 @@
         ? "Fictional example. All profiles and research figures are invented."
         : i === 0
           ? reviewed
-            ? "Roles in bios can change. The achievements above were checked against public sources."
+            ? m.employer
+              ? "Workplaces are self-reported in public bios. A follow implies no endorsement."
+              : "Roles in bios can change. The achievements above were checked against public sources."
             : "Bio matches can reflect interests or past roles. Each word counts once per bio."
           : m.raised && vc
             ? "Company funding and VC capital are separate totals. Each organization counts once per total."

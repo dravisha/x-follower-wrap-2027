@@ -155,7 +155,37 @@
       .map(({ label, count }) => ({ label, count }));
   }
 
-  const api = { discover };
+  // A large percentage alone cannot make an arbitrary token a headline.
+  // Keep literal keyword charts independent from automatic story selection.
+  const subjectsForComparisons = new Set([
+    "art",
+    "music",
+    "books",
+    "films",
+    "movies",
+    "games",
+    "sports",
+    "travel",
+    "fashion",
+    "history",
+    "education",
+    "healthcare",
+    "payments",
+    "energy",
+    "transport",
+    "mobility",
+    "mathematics",
+    "math",
+    "sustainability",
+    "nutrition",
+    "food",
+    "accessibility",
+  ]);
+  function isSubject(label) {
+    const phrase = clean(label);
+    return labels.has(phrase) || subjectsForComparisons.has(phrase);
+  }
+  const api = { discover, isSubject };
   if (typeof module !== "undefined") module.exports = api;
   else globalThis.WrapTopics = api;
 })();

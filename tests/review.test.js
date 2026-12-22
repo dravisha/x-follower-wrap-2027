@@ -158,3 +158,21 @@ test("surprise me starts discovery and leaves the next group choice open", (t) =
   assert.match(revised, /Students.*fields of study/);
   assert.doesNotMatch(revised, /Engineers.*employers|Founders.*company/);
 });
+
+test("delegating keeps the same largest groups through the text draft and skips optional questions", (t) => {
+  const run = review(t);
+  for (const args of [["--focus", "you know best"], ["--delegate"]]) {
+    const preview = run(0, ...args, "--preview");
+    assert.match(
+      preview,
+      /Largest follower profile groups found[\s\S]*Engineers +30\.0%[\s\S]*Founders +25\.0%[\s\S]*Writers +20\.0%/,
+    );
+    assert.doesNotMatch(preview, /Choose what to investigate|groups you chose|mix\?/);
+    const draft = run(0, ...args, "--draft");
+    assert.match(draft, /Engineers · 30\.0%[\s\S]*Founders · 25\.0%[\s\S]*Writers · 20\.0%/);
+    assert.doesNotMatch(draft, /Students · 15\.0%/);
+  }
+  const kept = run(0, "--focus", "Writers, Engineers, Students", "--delegate", "--draft");
+  assert.match(kept, /Students · 15\.0%/);
+  assert.doesNotMatch(kept, /Founders · 25\.0%/);
+});

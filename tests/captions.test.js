@@ -124,3 +124,21 @@ test("copy describes category and synonym matches without claiming literal menti
     assert.match(text, /matched “Publishing”/);
   }
 });
+
+test("investor-only posts preserve the checked title, amount and scope", () => {
+  const investor = { ...highlights.investors[0], role: "managing director" };
+  const m = build(analyze([data]), { demo: true, highlights: { investors: [investor] } });
+  for (const post of [caption(m), fullPost(m)]) {
+    assert.match(post, /^Fictional demo\n\nA managing director at a VC firm/);
+    assert.equal(post.split("$3.5B").length, 2);
+  }
+  assert.match(fullPost(m), /assets under management/);
+});
+
+test("tiny audiences never pad the posts with empty percentage rows", () => {
+  const m = draft([{ name: "One", bio: "Writer" }], { highlights: creative });
+  for (const post of [caption(m), fullPost(m)]) {
+    assert.match(post, /Writers/);
+    assert.doesNotMatch(post, /\b0\.0%|1 bios/);
+  }
+});

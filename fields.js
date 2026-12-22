@@ -7,6 +7,7 @@
     ["Engineering", "engineers", "developers"],
     ["Founders", "founders"],
     ["Investing", "investors"],
+    ["Marketing", "marketers"],
     ["Writing", "writers"],
     ["Research", "researchers"],
     ["Acting", "actors"],
@@ -27,8 +28,9 @@
       .flatMap((role) => Focus.common[role])
       .filter(
         (term) =>
-          !/^(?:engineering|ux|ui|product design)$/i.test(term) &&
-          !/(?:ers|ors|ists|students|actresses)$/i.test(term),
+          !/^(?:engineering|ux|ui|product design|marketing|gtm|go[ -]to[ -]market|demand gen(?:eration)?|mercadotecnia|मार्केटिंग)$/i.test(
+            term,
+          ) && !/(?:ers|ors|ists|students|actresses|vcs|devs|fundador[ea]s)$/i.test(term),
       ),
   }));
 

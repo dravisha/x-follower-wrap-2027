@@ -67,6 +67,11 @@
     // Reuse the exact reviewed wording. A shared profession alone is never
     // enough to put a project title next to somebody's achievement.
     const items = [];
+    if (m.employer) {
+      const { fact } = m.employer;
+      seen.add(clean(fact));
+      items.push({ field: "Workplaces", fact, employer: true });
+    }
     for (const row of m.milestones) {
       const id = clean(row.fact);
       if (seen.has(id)) continue;
@@ -122,7 +127,7 @@
     const layout = industry(m),
       works = m.works || [];
     const items = stories(m);
-    const choice = (r) => m.lead && r?.group === m.lead;
+    const choice = (r) => (m.lead ? r?.group === m.lead : r?.employer);
     const ordered = items
       .slice()
       .sort((a, b) => Number(!!choice(b)) - Number(!!choice(a)) || strength(b) - strength(a));
@@ -185,7 +190,7 @@
     }
     return { layout, lead, headline, rest: first.concat(extra), ordered };
   }
-  const api = { plan, stories, measurement, source, asOf, mentionsMetric };
+  const api = { financeLine, plan, stories, measurement, source, asOf, mentionsMetric };
   if (typeof module !== "undefined") module.exports = api;
   else globalThis.WrapStory = api;
 })();

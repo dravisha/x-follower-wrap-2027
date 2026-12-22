@@ -107,3 +107,24 @@ test("starter wording cannot silently trigger execution flags", (t) => {
     assert.doesNotMatch(text, /PrivateStarter|Wrote /);
   }
 });
+
+test("profile links and delegation skip answered questions without opening the link", (t) => {
+  const { profileHandle } = require("../model");
+  for (const url of [
+    "https://x.com/test_A?s=21",
+    "twitter.com/test_A/",
+    "https://mobile.twitter.com/test_A#home",
+  ]) {
+    assert.equal(profileHandle(url), "test_A");
+    const text = start(t, ["--handle", url, "--delegate"]);
+    assert.doesNotMatch(text, /\?|test_A/);
+    assert.match(text, /Apify Free.*timing.*approval/);
+  }
+  for (const url of [
+    "https://x.com/home",
+    "https://x.com/test_A/status/123",
+    "https://x.com.example.com/test_A",
+    "https://twitter.com@other.test/test_A",
+  ])
+    assert.throws(() => profileHandle(url), /direct X profile link/);
+});

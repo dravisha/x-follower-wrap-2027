@@ -36,7 +36,36 @@
       .filter((b) => b.count);
   }
   const num = (n) => n.toLocaleString("en-US");
-  const percent = (n, d) => (d ? ((100 * n) / d).toFixed(1) + "%" : "0%");
+  function percent(n, d) {
+    if (!d) return "0%";
+    const value = ((100 * n) / d).toFixed(1);
+    if (n > 0 && value === "0.0") return "<0.1%";
+    if (n < d && value === "100.0") return ">99.9%";
+    return value + "%";
+  }
+  // A link is only an input spelling for the account being analyzed. Never
+  // follow it or accept links instead of handles in follower evidence.
+  function profileHandle(input) {
+    const raw = (input || "").trim();
+    if (!raw) return "";
+    const match = raw.match(
+      /^(?:https?:\/\/)?(?:www\.|mobile\.)?(?:x|twitter)\.com\/([a-z0-9_]{1,15})\/?(?:[?#][^\s]*)?$/i,
+    );
+    if (
+      match &&
+      !/^(i|intent|share|home|explore|search|messages|notifications|settings|compose|login|signup|hashtag)$/i.test(
+        match[1],
+      )
+    )
+      return match[1];
+    check(/^@?[A-Za-z0-9_]{1,15}$/.test(raw), "Supply an X handle or a direct X profile link.");
+    return handle(raw);
+  }
+  function delegatedFocus(value) {
+    return /^(?:surprise me|you (?:decide|choose|pick|know best)|(?:pick|choose|decide) for me|up to you|your call)[.!]?$/i.test(
+      value?.trim() || "",
+    );
+  }
   function money(n, lower = false) {
     const [scale, suffix] = [
       [1e12, "T"],
@@ -74,7 +103,7 @@
     );
     check(
       Object.keys(extra).every((k) =>
-        ["founders", "investors", "teams", "focus", "milestones", "works"].includes(k),
+        ["founders", "investors", "teams", "focus", "milestones", "works", "employer"].includes(k),
       ),
       "Unknown highlights section.",
     );
@@ -193,6 +222,10 @@
       money,
       demo,
     });
+    const Employers =
+      typeof module !== "undefined" ? require("./employers") : globalThis.WrapEmployers;
+    const employer =
+      extra.employer === undefined ? null : Employers.reviewed(profiles, extra.employer);
     const vcs = validate("investors", "firm", "aumUSD");
     const teams = validate("teams", "key");
     function total(list, field) {
@@ -238,6 +271,7 @@
         directors: vcs.filter((r) => r.role === "managing director").length,
       },
       milestones,
+      ...(employer ? { employer } : {}),
       works,
       organizationGroups,
       needsResearch: missing,
@@ -291,10 +325,11 @@
         const id = topic.toLowerCase();
         if (!d.count || !topic || used.has(id)) continue;
         if (!d.checked) {
+          if (d.automatic && !Topics.isSubject(topic)) continue;
           // Broad buzzwords and job-title fragments stay in the private counts.
           // A difference in word frequency alone is a poor story.
           if (
-            /^(ai|artificial intelligence|machine learning|ml|software|engineering|tech|startup[s]?|founders?|investors?|cofounders?|engineers?|entrepreneurs?|business|ceo|cto|developer[s]?|design|data|product|growth|marketing|content|creative|research|student[s]?|management|india|team|technology|tools|writing|making|consultant|companies|company|manager|designers?|entrepreneurship)$/i.test(
+            /^(stack|full|end|him|hers?|them|their|ai|artificial intelligence|machine learning|ml|software|engineering|tech|startup[s]?|founders?|investors?|cofounders?|engineers?|entrepreneurs?|business|ceo|cto|developer[s]?|design|data|product|growth|marketing|content|creative|research|student[s]?|management|india|team|technology|tools|writing|making|consultant|companies|company|manager|designers?|entrepreneurship)$/i.test(
               topic,
             )
           )
@@ -347,7 +382,7 @@
   }
 
   function build(data, opts = {}) {
-    const own = handle(opts.handle);
+    const own = profileHandle(opts.handle);
     check(
       !own || !data.source || own.toLowerCase() === data.source.toLowerCase(),
       "This export belongs to a different handle.",
@@ -409,7 +444,7 @@
       ...extra,
     };
     result.insights = findings(focus, withBio).filter(
-      (d) => d.checked || !(extra.milestones.length || extra.works.length),
+      (d) => d.checked || !(extra.employer || extra.milestones.length || extra.works.length),
     );
     if (extra.milestones.length) {
       const order = themes.map((g) => g.label);
@@ -464,7 +499,9 @@
     if (!compare) return "";
     const lines = [];
     if (short) {
-      const counts = groups.map((g) => g.label + " · " + percent(g.count, m.withBio));
+      const counts = groups
+        .filter((g) => g.count)
+        .map((g) => g.label + " · " + percent(g.count, m.withBio));
       lines.push("Keyword matches across " + num(m.withBio) + " X bios\n" + counts.join("\n"));
     }
     if (compare) {
@@ -534,6 +571,7 @@
       !m.raised &&
       !m.aum &&
       !m.reviewed &&
+      !m.employer &&
       !m.milestones.length &&
       !m.works.length &&
       !m.insights.some((d) => d.checked)
@@ -544,20 +582,46 @@
 
   function fundingLine(m) {
     if (!m.raised) return "";
-    const n = m.companyCount;
-    if (n > 5)
-      return (
-        "I could verify funding for " +
-        num(n) +
-        " companies founded by my followers. They raised " +
-        m.raisedAll +
-        " in total, including " +
-        m.raised +
-        " for the top five."
-      );
-    return n === 1
-      ? "One follower’s company raised " + m.raised + "."
-      : n + " companies founded by people who follow me raised " + m.raised + " in total.";
+    const opening = Story.financeLine(m) + " in total";
+    return (
+      opening +
+      (m.companyCount > 5
+        ? ", including " + m.raised + " for the top five among those checked."
+        : ".")
+    );
+  }
+
+  function creditLine(item, includeFact = true) {
+    const w = item.work;
+    if (!w) return item.fact;
+    return [
+      w.title,
+      w.context,
+      (includeFact || !Story.mentionsMetric(w)) && Story.measurement(w),
+      w.year,
+      includeFact && !w.metric && !item.standalone && item.fact,
+      w.index,
+      w.metric && Story.asOf(w),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  function sentence(text) {
+    return /[.?!…]$/.test(text) ? text : text + ".";
+  }
+  // Both drafts open with the same story as the graphic. Keep the fictional
+  // disclosure first. The lead is then omitted from all secondary bullets.
+  function opening(m, plan, full = false) {
+    if (m.chosenFinding) return withinGroup(m.focus);
+    if (!plan.headline || m.bottom === "comparisons") return "";
+    if (plan.collection && !plan.ranked) return sentence(plan.headline);
+    if (plan.lead) {
+      if (plan.lead.standalone || plan.ranked)
+        return "Work by my X followers\n" + creditLine(plan.lead);
+      return sentence(plan.lead.fact);
+    }
+    if (!m.raised && m.aum) return investorLine(m, full);
+    return m.raised ? fundingLine(m) : sentence(plan.headline);
   }
 
   function investorLine(m, full = false) {
@@ -594,32 +658,30 @@
       lines.push(line);
       return true;
     }
-    if (m.raised || m.aum || m.reviewed || m.milestones.length || m.works.length) {
-      const { lead, rest } = Story.plan(m);
-      const stories = lead ? [lead, ...rest] : rest;
-      add(fundingLine(m));
+    const plan = Story.plan(m);
+    if (plan.headline || m.chosenFinding) {
+      const { lead, rest } = plan;
+      const first = opening(m, plan);
+      const opened = add(first);
+      if (!opened && lead) add(lead.fact);
+      const supporting =
+        lead &&
+        ((plan.collection && !plan.ranked) || (lead.work && !lead.standalone && !plan.ranked))
+          ? [lead, ...rest]
+          : rest;
+      const stories = supporting.filter((item) => item.work || !first.includes(item.fact));
+      if (!first || lead || m.chosenFinding) add(fundingLine(m));
       for (let count = Math.min(3, stories.length); count > 0; count--) {
         const facts = stories
           .slice(0, count)
-          .map(
-            (item) =>
-              "• " +
-              (!item.work
-                ? item.fact
-                : [
-                    item.work.title,
-                    item.work.context,
-                    Story.measurement(item.work) || (!item.standalone && item.fact),
-                    item.work.index,
-                    item.work.metric && Story.asOf(item.work),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")),
-          )
+          .map((item) => "• " + creditLine(item, !first.includes(item.fact)))
           .join("\n");
-        if (add("Among my X followers\n" + facts)) break;
+        if (
+          add((first.startsWith("Work by my X followers") ? "" : "Among my X followers\n") + facts)
+        )
+          break;
       }
-      add(investorLine(m));
+      if (!first || lead || m.raised || m.chosenFinding) add(investorLine(m));
       if (m.reviewed) {
         const teams = m.logos.map((l) => l.label);
         add("People working at " + list(teams) + " follow me on X.") ||
@@ -634,13 +696,15 @@
         " X follower " +
         (m.withBio === 1 ? "bio" : "bios") +
         (m.themes.length === 1 ? " for one group." : " for these groups.");
-      const groups = m.themes.map(
-        (t) => t.label + " · " + num(t.count) + " (" + percent(t.count, m.withBio) + ")",
-      );
+      const groups = m.themes
+        .filter((t) => t.count)
+        .map((t) => t.label + " · " + num(t.count) + " (" + percent(t.count, m.withBio) + ")");
+      const missing = m.themes.filter((t) => !t.count).map((t) => t.label);
+      if (missing.length) groups.push("No matches for " + list(missing) + ".");
       const compact = m.themes.map((t) => t.label + " · " + num(t.count));
       const detail = withinGroup(m.focus);
       const body =
-        m.themes.length === 1
+        m.themes.length === 1 && !missing.length
           ? "I searched " +
             bios(m.withBio) +
             " from my X followers. " +
@@ -680,6 +744,9 @@
 
   function fullPost(m) {
     const lines = m.demo ? ["Fictional demo"] : [];
+    const plan = Story.plan(m);
+    const first = opening(m, plan, true);
+    if (first) lines.push(first);
     const sample =
       "I checked " +
       num(m.total) +
@@ -687,28 +754,34 @@
     lines.push(sample + " and found " + bios(m.withBio) + ".");
     if (m.raised)
       lines.push(
-        fundingLine(m) +
-          (m.companyCount > 5 ? "\nTop five by funding" : "") +
-          "\n" +
+        (first === fundingLine(m) ? "" : fundingLine(m) + "\n") +
+          (m.companyCount >= 5 ? "Top five by funding among those checked\n" : "") +
           m.founders.map((t) => "• " + t.label + " · " + t.value).join("\n"),
       );
     if (m.raisedTen)
       lines.push(
-        "Companies 6–10 by funding\n" +
+        "Companies 6–10 by funding among those checked\n" +
           m.nextFive.map((t) => "• " + t.label + " · " + t.value).join("\n") +
           "\nTop ten combined · " +
           m.raisedTen,
       );
-    if (m.aum) lines.push(investorLine(m, true));
-    if (m.milestones.length)
+    if (m.aum && (!first || plan.lead || m.raised || m.chosenFinding))
+      lines.push(investorLine(m, true));
+    const remaining = Story.stories(m).filter(
+      (item) => !item.standalone && first !== sentence(item.fact),
+    );
+    if (remaining.length)
       lines.push(
         "Some of the people who follow me\n" +
-          m.milestones.map((i) => "• " + i.field + " · " + i.fact).join("\n"),
+          remaining.map((i) => "• " + i.field + " · " + i.fact).join("\n"),
       );
-    if (m.works.length)
+    const works = m.works.filter(
+      (w) => w !== plan.lead?.work || !first.endsWith(creditLine(plan.lead)),
+    );
+    if (works.length)
       lines.push(
         "Selected credits\n" +
-          m.works
+          works
             .map(
               (w) =>
                 "• " +
@@ -720,15 +793,18 @@
       );
     if (!m.focus && m.words.length) lines.push(keywordLead(m, true));
     if (m.focus) {
-      const story = focusStory(m, false);
+      const story = m.chosenFinding ? "" : focusStory(m, false);
       if (story) lines.push(story);
 
       for (const g of m.focus.sections) {
+        if (!g.count) continue;
         const bullets = [
           g.label + " · " + bios(g.count) + " (" + percent(g.count, m.withBio) + ")",
         ];
         for (const d of m.insights
-          .filter((d) => d.group === g.label && (!story || d !== m.focus.featured))
+          .filter(
+            (d) => d.group === g.label && (!(story || m.chosenFinding) || d !== m.focus.featured),
+          )
           .slice(0, 1))
           bullets.push(
             "• " +
@@ -743,6 +819,7 @@
         );
         if (
           words.length &&
+          !m.employer &&
           !m.milestones.length &&
           !m.works.length &&
           !m.reviewed &&
@@ -865,6 +942,8 @@
   }
   const api = {
     build,
+    profileHandle,
+    delegatedFocus,
     researchGaps,
     qualityAdvice,
     customize,

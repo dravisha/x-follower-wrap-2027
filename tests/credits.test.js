@@ -269,3 +269,21 @@ test("a year in a ranked title cannot hide the measurement date", () => {
   assert.match(copy, /Spring 2024/);
   assert.match(copy, /30 Jun 2024/);
 });
+
+test("a single screen credit retains follower context, year and a single copy of any award", () => {
+  const { caption, fullPost } = require("../model");
+  const unmeasured = { ...film, grossUSD: undefined };
+  const fact = "An actor starred in a festival premiere";
+  for (const milestones of [
+    [],
+    [{ handle: film.handle, field: "Film", group: film.group, source, roleSource, fact }],
+  ]) {
+    const m = wrap([unmeasured], { milestones });
+    for (const copy of [caption(m), fullPost(m)]) {
+      assert.match(copy, /follower/i);
+      assert.match(copy, /Sky Key/);
+      assert.match(copy, /2023/);
+      assert.equal(copy.split(fact).length - 1, milestones.length);
+    }
+  }
+});

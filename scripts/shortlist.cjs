@@ -10,7 +10,8 @@ const {
   normalizeBio,
   withoutFounderOffice,
 } = require("../analysis.js");
-const { hasTeamMention } = require("../model.js");
+const { discover } = require("../employers");
+const { hasTeamMention, delegatedFocus } = require("../model.js");
 const { members } = require("../focus.js");
 const { values } = parseArgs({
   options: {
@@ -125,10 +126,14 @@ const records = profiles.filter((p) => p.bio && eligible.has(p.handle?.toLowerCa
 const signals = new Map(records.map((p) => [p, assess(p)]));
 const candidates = Object.create(null);
 if (values.focus && values.highlights) throw Error("Use --focus or --highlights.");
-let focus = values.focus ? require("../focus").simple(values.focus) : null;
+let employer;
+let focus =
+  values.focus && !delegatedFocus(values.focus) ? require("../focus").simple(values.focus) : null;
 if (values.highlights) {
   try {
-    focus = JSON.parse(fs.readFileSync(values.highlights, "utf8").replace(/^\uFEFF/, "")).focus;
+    ({ focus, employer } = JSON.parse(
+      fs.readFileSync(values.highlights, "utf8").replace(/^\uFEFF/, ""),
+    ));
   } catch {
     throw Error("Cannot read highlights. Check the path and JSON syntax.");
   }
@@ -167,6 +172,14 @@ for (const [field] of fields) {
   }
 }
 candidates.crossIndustryResearchLeads = leads;
+// Private, untrusted leads only. Indexes refer to the original deduplicated rows.
+// Do not put contact details, aliases or candidate bios into the public model.
+candidates.workplaceResearchCandidates = discover(profiles, employer ? [employer] : [], {
+  indices: true,
+}).map(({ indices, ...counts }) => ({
+  ...counts,
+  matches: indices.map((i) => entry(profiles[i])),
+}));
 fs.mkdirSync(require("node:path").dirname(values.out), { recursive: true, mode: 0o700 });
 fs.writeFileSync(values.out, JSON.stringify(candidates, null, 2) + "\n", {
   mode: 0o600,

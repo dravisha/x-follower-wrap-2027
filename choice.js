@@ -4,12 +4,48 @@
   const Focus = typeof module !== "undefined" ? require("./focus") : globalThis.WrapFocus;
   const { percent, num, teamMentions } =
     typeof module !== "undefined" ? require("./model") : globalThis.WrapModel;
+  const Employers =
+    typeof module !== "undefined" ? require("./employers") : globalThis.WrapEmployers;
   const bySize = (a, b) => b.rows.length - a.rows.length;
   const key = (s) => s.trim().toLowerCase().replace(/s$/, "");
+
+  // Discovery offers a single union when both descriptions occur. A
+  // narrower choice in the user's focus file keeps its exact membership.
+  function discover(profiles) {
+    const roles = Object.entries(Focus.common).map(([name, terms]) => ({
+      label: name[0].toUpperCase() + name.slice(1),
+      terms,
+    }));
+    const observed = [];
+    for (let i = 0; i < roles.length; i += 3)
+      observed.push(...Focus.members(profiles, roles.slice(i, i + 3)).filter((g) => g.rows.length));
+    const engineering = observed.findIndex((g) => g.label === "Engineers");
+    const development = observed.findIndex((g) => g.label === "Developers");
+    if (engineering >= 0 && development >= 0) {
+      const [combined] = Focus.members(profiles, Focus.simple(Focus.technicalLabel));
+      observed[engineering] = combined;
+      observed.splice(development, 1);
+    }
+    return observed;
+  }
 
   function equivalent(group, candidate) {
     // Preserve the user's definition of a built-in role, even if narrower.
     if (key(group.label) === key(candidate.label)) return true;
+    // A custom union can include extra terms like "software architect".
+    // Neither the union nor its constituent labels should reappear.
+    const tech = (name) => ["engineer", "developer"].includes(key(name));
+    if (tech(candidate.label) || Focus.combinedTechnical(candidate.label)) {
+      if (Focus.combinedTechnical(group.label)) return true;
+      if (Focus.combinedTechnical(candidate.label) && tech(group.label)) return true;
+      const terms = new Set(group.terms.map(key));
+      if (
+        [Focus.common.engineers, Focus.common.developers].every((family) =>
+          family.some((term) => terms.has(key(term))),
+        )
+      )
+        return true;
+    }
     const aliases = new Set(candidate.terms.map(key));
     if (group.terms.every((term) => aliases.has(key(term)))) return true;
     // members() keeps input order. Compare identities, not just group sizes.
@@ -22,6 +58,18 @@
   // These phrases are clues for research, never proof of a career or a credit.
   // Use a fixed description instead of copying names or arbitrary text from bios.
   const clues = [
+    [
+      /\b(?:marketers?|marketing|growth|gtm)\b/i,
+      "campaign credits",
+      [
+        "led a campaign",
+        "launched a campaign",
+        "campaign lead",
+        "won a campaign award",
+        "ran campaigns",
+      ],
+      "campaign credits and results in brand case studies or award listings",
+    ],
     [
       /\b(?:founders?|cofounders?|entrepreneurs?)\b/i,
       "funding rounds",
@@ -316,14 +364,8 @@
     if (!withBio) throw Error("No bios found. Choose a profile export with descriptions.");
     const selected = focus == null ? [] : Focus.members(profiles, focus).sort(bySize);
     const pool = [...selected];
-    const roles = Object.entries(Focus.common).map(([name, terms]) => ({
-      label: name[0].toUpperCase() + name.slice(1),
-      terms,
-    }));
-    for (let i = 0; i < roles.length; i += 3) {
-      for (const role of Focus.members(profiles, roles.slice(i, i + 3))) {
-        if (role.rows.length && !pool.some((g) => equivalent(g, role))) pool.push(role);
-      }
+    for (const role of discover(profiles)) {
+      if (!pool.some((g) => equivalent(g, role))) pool.push(role);
     }
     // Stable sort favors the original choices on ties, even at the cutoff.
     const top = pool.sort(bySize).slice(0, selected.length || 3);
@@ -342,10 +384,29 @@
         g.label + " (" + share(g) + (close ? ", " + num(g.rows.length) + " total" : "") + ")";
       reasons.push(describe(promoted) + " matched more bios than " + describe(last) + ".");
     }
+    // Discover across the whole export so a reused handle remains ambiguous
+    // even if its other record falls outside the selected profession.
+    const workplaces = Employers.discover(profiles, [], { indices: true }).filter(
+      (r) => r.current >= 3 && !r.label.startsWith("@"),
+    );
     const descriptions = new Map();
     for (const group of new Set([...selected, ...top])) {
       const { label, rows, definition } = group;
       const lead = researchLead(group);
+      if (
+        workplaces.length &&
+        /engineer|developer|research|programmer|\bswe\b|\bsde\b/i.test(label)
+      ) {
+        const members = new Set(rows.map(({ p }) => p));
+        const known = new Set(lead.companies.map((c) => c.label.toLowerCase()));
+        for (const org of workplaces) {
+          if (known.has(org.label.toLowerCase())) continue;
+          const count = org.indices.filter((i) => members.has(profiles[i])).length;
+          if (count >= 3) lead.companies.push({ label: org.label, count });
+        }
+        lead.companies.sort((a, b) => b.count - a.count);
+        lead.companies = lead.companies.slice(0, 3);
+      }
       const description = {
         label,
         count: rows.length,

@@ -84,7 +84,7 @@
       return ask("verify published courses, textbooks and teaching awards");
     if (/\b(?:students?|undergrads?)\b/i.test(label))
       return ask("check fields of study and look for documented projects or competition wins");
-    if (/\b(?:product|marketing|growth|operators?)\b/i.test(label))
+    if (/\b(?:product|marketing|marketers?|growth|operators?)\b/i.test(label))
       return ask("verify which products or campaigns they launched and any published results");
     return "For “" + label + "”, which awards, projects or leadership roles should I verify?";
   }

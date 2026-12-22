@@ -276,3 +276,21 @@ test("bare roles get a specific source to check and protected-only groups stay p
   assert.match(choice.selected[2].insight, /Only protected profiles/);
   assert.doesNotMatch(JSON.stringify(choice), /medal|Olympic/);
 });
+
+test("engineering research questions can discover a workplace beyond the logo set", () => {
+  const data = sample(
+    "Engineer at Juniper AI",
+    "Lead engineer at Juniper AI",
+    "SWE at Juniper AI",
+    "Designer at Juniper AI",
+    "Engineer at Google DeepMind",
+    "Researcher at @PrivateTeam",
+  );
+  const focus = simple("Engineers");
+  const m = build(data, { highlights: { focus } });
+  const choice = inspect(data, focus, m);
+  assert.match(choice.selected[0].insight, /Juniper AI \(3\).*Employment is unverified/);
+  assert.doesNotMatch(JSON.stringify(choice), /private_|@PrivateTeam/i);
+  const { questions } = require("../interview");
+  assert.match(questions(m, choice).join(" "), /check for current roles at Juniper AI/);
+});

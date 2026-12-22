@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="style.css" />
     <script defer src="assets/marks.js"></script>
     <script defer src="analysis.js"></script>
+    <script defer src="employers.js"></script>
     <script defer src="focus.js"></script>
     <script defer src="fields.js"></script>
     <script defer src="credits.js"></script>
@@ -55,18 +56,18 @@
           <label for="files">Follower export</label>
           <input id="files" type="file" accept=".json,.jsonl,.csv,.tsv,.ndjson" multiple required />
           <small>Select one or more JSON or CSV files for the same account.</small>
-          <label for="handle">X handle <span>Optional</span></label>
+          <label for="handle">X handle or profile link <span>Optional</span></label>
           <input
             id="handle"
-            placeholder="@yourhandle"
+            placeholder="@yourhandle or https://x.com/yourhandle"
             spellcheck="false"
             autocomplete="off"
-            maxlength="16"
+            maxlength="2048"
           />
           <label for="focus">Follower profiles to explore <span>Optional</span></label>
           <input id="focus" placeholder="Writers, designers, educators" autocomplete="off" />
           <small
-            >Enter up to three roles, separated by commas. If another group is larger, you’ll see
+            >Enter up to three roles, separated by commas, or type “you decide” for the largest groups. If another group is larger than one you chose, you’ll see
             both options and their findings before reviewing the infographic text.</small
           >
           <details>

@@ -1,13 +1,13 @@
 # Get your X followers from Apify
 
-Start with the public X handle. Codex or Claude Code should handle setup, check the available Free balance and collect the profiles. The agent needs a local token or browser access to Apify Console. No X password or cookies are needed. Apify and the third-party scraper process the public handle and profiles. The analysis runs locally.
+Start with a public X handle or direct profile link. Quote links in shell commands. The exporter extracts the username locally. Codex or Claude Code should handle setup, check the available Free balance and collect the profiles. The agent needs a local token or browser access to Apify Console. No X password or cookies are needed. Apify and the third-party scraper process the public handle and profiles. The analysis runs locally.
 
 ## 1. Check your free credits
 
 **Agent workflow.** Use the handle already provided, or ask for it if missing. Don’t ask about an export, an Apify account or a balance up front. If the user has already supplied usable profiles or a completed run, reuse them. Respect a request to skip Apify.
 
 1. Read the displayed follower count on X if available. Check for an existing matching run before spending any credits. Avoid duplicate work, including a new run to resolve a permissions problem.
-2. From the project root, run the following read-only check with Python 3.10+. It uses the existing local `APIFY_TOKEN` without printing it. Replace `25000` with the displayed follower count, or omit `--expected-followers 25000` if the count is unknown. No files or runs are created.
+2. From the project root, run the following read-only check with Python 3.10+. It uses the existing local `APIFY_TOKEN` without printing it. Replace `25000` with the displayed follower count (for example `11.5K` or `11,500`), or omit `--expected-followers 25000` if the count is unknown. No files or runs are created.
 
 ```sh
 python3 scripts/apify.py --check-credit --json --expected-followers 25000
@@ -66,7 +66,7 @@ The downloader checks the number of rows against the [dataset items API’s pagi
 
 Each run has its own cost ceiling. For example, at $0.00015 per profile and a $0.00005 start fee, a $3 cap fits **19,999 profiles**. The next profile would bring the charge to $3.00005. For 25,000 followers at those prices, the estimated minimum ceiling is $3.76. The check uses the live Free rates before collection.
 
-The script flags a **sample** if the saved count falls below the expected count, reaches your chosen limit or comes close to the estimated spending ceiling. Check **Console → Runs** for the input limits, charges and log. A count alone cannot tell you why collection ended. Recovering an existing run downloads only the rows already collected. Add `--expected-followers` to check them against the displayed count. Starting another run can charge for the same profiles again.
+A small shortfall of up to 1% against the displayed count can reflect rounding or changes during collection. The script asks you to check coverage. Larger shortfalls, hitting a row limit, or falling short at the spending cap trigger a sample warning. Reaching the expected count near a spending cap still warrants checking for truncation. Check **Console → Runs** for the input limits, charges and log. A count alone cannot tell you why collection ended. Recovering an existing run downloads only the rows already collected. Add `--expected-followers` to check them against the displayed count. Starting another run can charge for the same profiles again.
 
 ### Recover an existing run without spending credits again
 

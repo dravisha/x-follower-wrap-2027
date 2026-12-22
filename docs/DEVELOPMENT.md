@@ -15,7 +15,7 @@ The tests use invented records and mocked APIs. They never launch a scraper. The
 
 ## Evaluate the workflow
 
-`npm run eval` runs fourteen offline scenarios with invented records. They check role ranking, sparse inputs, misleading bios, research questions, evidence and capital totals across outputs. Six editorial scenarios exercise headline selection, audience ordering, publication and chart comparisons, ties, reading order, distinct topics and rejected filler. A failure names the scenario and returns a nonzero exit code. These checks do not call a model or establish that a web source is accurate.
+`npm run eval` runs sixteen offline scenarios with invented records. They check role ranking, sparse inputs, misleading bios, research questions, evidence and capital totals across outputs. Eight editorial scenarios exercise headline selection, audience ordering, publication and chart comparisons, ties, reading order, distinct topics, reviewed workplaces, post consistency and rejected filler. A failure names the scenario and returns a nonzero exit code. These checks do not call a model or establish that a web source is accurate.
 
 To evaluate an actual coding agent, rehearse the published English starter with fictional data in an isolated checkout. Disable external collection and use `--fictional` with your sample inputs. Keep everything under `private/`. Capture the final assistant reply at each step as a string in `private/messages.json`. Use the keys `opening`, `comparison`, `draft` and optionally `delivery`. Use the first group comparison, even if a later correction is better. Use the full draft that the user approved.
 
