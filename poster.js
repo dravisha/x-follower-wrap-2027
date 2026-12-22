@@ -117,7 +117,7 @@
   }
 
   function paint(m, plan, api) {
-    const { c, section, row, text, rect, mark, num, percent } = api;
+    const { c, section, row, text, rect, mark, num, percent, bioCaption } = api;
     const { layout, headline, lead, rest, ranked, collection } = plan;
     const dark = layout === "screen" || layout === "music";
     const fg = dark ? paper : ink,
@@ -202,7 +202,7 @@
     const hasTopics = m.topics?.length >= 2;
     const ending =
       m.bottom ||
-      (m.reviewed
+      (m.reviewed || bioCaption
         ? "teams"
         : finance && rest.length
           ? "milestones"
@@ -429,17 +429,21 @@
     function teams(y, h) {
       section("Team logos");
       text(60, y + 51, "Where my followers work", 36, 570, "left", 633);
-      right(1220, y + 50, "Reviewed affiliations", 455, grey, 24);
+      right(1220, y + 50, bioCaption || "Reviewed affiliations", 455, grey, 24);
       const cols = Math.ceil(m.logos.length / (m.logos.length > 5 ? 2 : 1)),
         lines = Math.ceil(m.logos.length / cols);
       const band = (h - 80) / lines;
-      m.logos.forEach(({ key, label, size }, i) => {
+      // A standalone grid has more space than one below a funding table.
+      // Keep each caption close to the mark even with a single row.
+      const scale = Math.min(bioCaption && h > 400 ? 1.55 : 1, band / 125);
+      const offset = bioCaption ? Math.min(52 * scale, band * 0.35) : band * 0.35;
+      m.logos.forEach((item, i) => {
         row();
         const ncol = Math.min(cols, m.logos.length - Math.floor(i / cols) * cols);
         const x = 640 + ((i % cols) - (ncol - 1) / 2) * Math.min(244, 1195 / ncol);
         const mid = y + 72 + band * (0.5 + Math.floor(i / cols));
-        mark(key, x, mid - 14, size * Math.min(1, band / 125));
-        text(x, mid + band * 0.35, label, 23, 550, "center", 226);
+        mark(item, x, mid - 14, item.size * scale);
+        text(x, mid + offset, item.label, 23, 550, "center", 226);
       });
     }
     function closing(y) {
@@ -715,8 +719,9 @@
     const low = back ? 1268 : 1520;
     const body = finance || rest.length;
     const list = collection && !ranked ? [lead, ...rest] : rest;
-    const priority = (collection || list.length >= 3) && !m.bottom && !finance;
-    const close = hasEnding && !priority && (!back || !!m.bottom);
+    const useEnding = !!(m.bottom || bioCaption);
+    const priority = (collection || list.length >= 3) && !useEnding && !finance;
+    const close = hasEnding && !priority && (!back || useEnding);
     const bottomY = close ? (body ? low - (back ? 295 : 354) : y + 28) : low;
     if (finance) {
       const extra = ending === "milestones" && rest.length ? Math.min(338, rest.length * 150) : 0;
@@ -731,6 +736,7 @@
     }
     if (close) closing(bottomY);
     if (back) audience(1268, 244);
+    const showBioLogos = close && ending === "teams" && bioCaption;
     section("Footnote");
     rule(1540);
     label(
@@ -739,10 +745,14 @@
       m.demo
         ? "Fictional data for illustration. No real follower relationships or financial claims."
         : m.capitalNote ||
-            (m.employer
-              ? finance
-                ? "Workplaces are self-reported. Funding is rounded. Disclosure dates vary. A follow implies no endorsement."
-                : "Workplaces are self-reported in public bios. A follow implies no endorsement."
+            (m.employer || showBioLogos
+              ? (showBioLogos && m.hasReviewedRoles
+                  ? "Workplaces come from bios and reviewed roles."
+                  : finance
+                    ? "Workplaces are self-reported."
+                    : "Workplaces are self-reported in public bios.") +
+                (finance ? " Funding is rounded. Disclosure dates vary." : "") +
+                " A follow implies no endorsement."
               : finance
                 ? "Financial disclosures may cover different dates. Amounts are rounded. A follow implies no endorsement."
                 : "Based on follower bios and reviewed public sources. A follow does not imply endorsement."),

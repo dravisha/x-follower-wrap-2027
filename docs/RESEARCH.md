@@ -16,7 +16,7 @@ node scripts/generate.cjs --input private/followers.json --handle YOUR_HANDLE --
 - Switching to a different lineup keeps details attached to retained groups. The generator sets aside separate achievement, company, investor and team research. To restore it, verify its relevance, put the adopted groups and reviewed sections in a new highlights file and preview that file.
 - The term “Learners” triggers a review. The suggested Students group counts explicit student terms such as “undergrad” or “PhD candidate.” It excludes general references to learning, exploring and machine learning. If your interest is a specific activity, use an exact phrase such as “learning Python” with an accurate label.
 
-**Choose the questions worth answering.** Look for notable work within your groups and promising leads in other industries. Broader themes and topic combinations can point you toward unexpected fields. Codex or Claude Code uses the results to ask four or five short questions about the findings, fewer when evidence is sparse. Ask for public verification, stronger examples or a closer look at a wider trend. The offline browser uses the data you provide and performs no external research.
+**Choose the questions worth answering.** Look for notable work within your groups and promising leads in other industries. Broader themes and topic combinations can point you toward unexpected fields. Codex or Claude Code uses the results to ask four or five short questions about the findings, fewer when evidence is sparse. Ask for public verification, stronger examples or a closer look at a wider trend. The browser uses the data you provide. Optional logo lookup downloads artwork only.
 
 To delegate editorial choices, pass `--delegate` during preview, editorial checks, draft and final generation. It keeps any explicitly selected groups. Otherwise it picks the largest roles. You still review the complete graphic text.
 
@@ -119,7 +119,35 @@ To feature an employer, check the organization and any aliases, then add an entr
 {"employer":{"label":"Tidal AI","aliases":["@tidal_ai"]}}
 ```
 
-Run the shortlist again with the revised file and a new output path. Check every entry in `matches` for the correct organization, current role and account. If a match is ambiguous, narrow the aliases or leave out the claim. The generator calculates the count directly from the export and requires at least three matches. You cannot supply a count. The headline describes what followers say in their bios. Team logos require separate evidence. Selecting another reviewed story with `--lead` changes both the graphic and the opening of each post.
+Run the shortlist again with the revised file and a new output path. Check every entry in `matches` for the correct organization, current role and account. If a match is ambiguous, narrow the aliases or leave out the claim. The generator calculates the count directly from the export and requires at least three matches. You cannot supply a count. The headline describes what followers say in their bios. A logo can identify a self-reported workplace. The reviewed affiliations caption requires separate role evidence. Selecting another reviewed story with `--lead` changes both the graphic and the opening of each post.
+
+### Automatic company logos
+
+By default the CLI ranks work affiliations across the full export, regardless of the groups chosen for the percentage chart. It counts distinct public profiles per company, including independently checked roles. Aliases count once per person. A fan, former role or bare mention is insufficient. Ties use alphabetical order. The top ten are selected before checking for artwork. If a logo is unavailable, its slot is omitted. There is no substitution from further down the list.
+
+1. Inspect `workplaceLogoCandidates` in the private shortlist. It includes role matches for small employers and exact names that still need checking. Confirm ambiguous names and handles and check that each organization is an employer. Matching relies on recognizable role descriptions and can miss less explicit bios.
+2. The CLI uses the bundled marks and [Simple Icons](https://simpleicons.org/) installed by `npm ci`. It can fetch [Sarvam AI’s own mark](https://www.sarvam.ai/brand) or look up a public company domain through Google’s site icon service. Site icons may differ from a full logomark. The browser’s optional lookup uses pinned Simple Icons assets from jsDelivr and Sarvam’s brand host. Requests can reveal the requested company and the requester’s IP. No logo lookup uses Apify, X credentials, account handles or bios.
+3. For a missing company, independently check its public domain. Add a `workplaces` entry in the private highlights file. Exact aliases can merge known spellings. Exclude a misclassification and run the shortlist again. Never copy an arbitrary URL from a profile. This example illustrates the format.
+
+```json
+{
+  "workplaces": [
+    {"label": "Sarvam AI", "aliases": ["@SarvamAI"], "domain": "sarvam.ai"},
+    {"label": "Example Studio", "exclude": true}
+  ]
+}
+```
+
+A mapping alone cannot create an affiliation or set a count. Unknown handles stay private. A self-reported workplace can appear in the logo grid even if there is only one matching bio. The optional numeric workplace headline still needs three matches and separate review.
+
+| CLI mode | Behavior |
+|---|---|
+| `--logos auto` | Default. Match local artwork, then use available public domains for missing logos. |
+| `--logos offline` | Use only installed or bundled artwork. The fictional workflow also blocks live logo requests. |
+| `--logos reviewed` | Include only companies with an independently checked current role in `teams`. |
+| `--logos off` | Omit company logos. |
+
+Use the same options for the text draft and final export. If the names change between them, the approval check asks for a new draft. Verify the artwork visually before posting. The standalone browser stays offline until its logo checkbox is enabled and does not perform arbitrary domain lookups.
 
 ## Optional financial figures and logos
 
@@ -129,11 +157,11 @@ Run the shortlist again with the revised file and a new output path. Check every
 | --- | --- | --- |
 | `founders` | `handle`, `roleSource`, `company`, `space`, `fundingUSD`, `source`, `asOf` | Top five verified companies by funding, labeled by industry |
 | `investors` | `handle`, `roleSource`, `firm`, `role`, `aumUSD`, `source`, `asOf` | Combined firm-wide assets under management |
-| `teams` | `handle`, `roleSource`, `key` | Logos of teams with reviewed current roles |
+| `teams` | `handle`, `roleSource`, and either `label` or a bundled `key` | Independently reviewed current roles. A named company can include `domain` and `aliases`. |
 
 Use HTTPS links, whole USD amounts and ISO dates like `2025-12-31`. For disclosed lower bounds add `"minimum": true`. Use `partner` or `managing director` as the investor role. Count each company or firm once, with one representative per organization. Keep one company per founder in the ranking. The graphic ranks up to five companies. Use `raised` for that subtotal, `raisedTen` for the top-ten subtotal when at least ten companies are verified, and `raisedAll` for the total across all `companyCount` verified companies. Use the actual number of companies covered by each figure. The subtotals overlap, so never add them together. Use consistent organization names so aliases cannot inflate totals. Avoid adding rounds to a lifetime total, counting a valuation as investment, or adding a single fund to its firm’s assets. Describe reporting dates and coverage privately.
 
-The included team keys are `openai`, `anthropic`, `deepmind`, `microsoft` (Microsoft Research), `nvidia`, `amazon`, `mistral`, `ibm`, `netflix` and `oracle`. Without reviewed teams, a custom wrap can show additional comparisons or group keywords. A general wrap can show explicitly labeled mentions from this ten-company list. Check for former roles, ambiguous words and false positives. A follow implies no endorsement.
+For a newly reviewed employer, use a public name such as `{"label":"Stripe","handle":"FOLLOWER","roleSource":"HTTPS_SOURCE"}` with real evidence. Existing files still work. The bundled team keys are `openai`, `anthropic`, `deepmind`, `microsoft` (Microsoft Research), `nvidia`, `amazon`, `mistral`, `ibm`, `netflix` and `oracle`. Any employer with sufficient evidence and matching artwork can appear. Check for former roles, ambiguous words and false positives. A follow implies no endorsement.
 
 ## When several fields stand out
 
@@ -181,7 +209,7 @@ node scripts/generate.cjs --input private/followers.json --highlights examples/c
 | `--omit 1,3` | Drop numbered highlights. Use the original preview numbers and keep the spotlight out of this list. |
 | `--chart themes` or `--chart pairs` | Show broad topics or themes appearing together when available. A verified founder ranking takes precedence. |
 | `--bottom words` or `--bottom comparisons` | Prefer keywords or additional supported comparisons. With two or three featured achievements, the keyword option keeps the stories and puts common keywords below them. |
-| `--bottom milestones` or `--bottom teams` | Choose between verified achievements and reviewed team logos when both are available. |
+| `--bottom milestones` or `--bottom teams` | Choose between verified achievements and workplace logos when both are available. |
 | `--bottom fields` | Use a pie of mutually exclusive roles instead of the other closing sections. |
 | `--word-shares` | Show the share of nonempty bios containing each word in the keyword chart. |
 

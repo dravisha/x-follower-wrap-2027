@@ -9,6 +9,7 @@ npm run eval
 python3 -m unittest discover -s tests -p 'test_*.py'
 npm run demo
 node tests/wrap-smoke.cjs
+node tests/browser-logos.cjs
 ```
 
 The tests use invented records and mocked APIs. They never launch a scraper. The CLI tries Chrome, Edge or Playwright Chromium first. If startup fails, the local renderer uses the same artwork and report content. Layout errors still stop the export. Use `--renderer local` or `--renderer browser` to check each path separately. To rerun it, choose a fresh folder with `node scripts/generate.cjs --demo --out private/another-demo`.
@@ -41,7 +42,13 @@ From a fresh clone, run `npm start` and `npm run wrap` before installing depende
 
 The offline page uses local scripts and assets. The CLI passes only the aggregate model to the browser and prints the same HTML report using Chromium, preserving selectable text. Conversation prompts guide Codex and Claude Code. Rendering needs no external fonts, analytics or AI service.
 
+## Workplace regression checks
+
+The tests use synthetic bios, public brand names and mocked image responses. Swap the ranking, exclude a former affiliation, include a protected profile and verify the exact top ten in the draft, PNG and PDF. Check a missing mark, an offline run, mixed evidence and an unrecognized handle. Keep the pinned Simple Icons version in the lockfile, browser URL, content security policy and browser test in sync.
+
 ## Credits
+
+- [Simple Icons 16.41.0](https://www.npmjs.com/package/simple-icons/v/16.41.0) provides the expanded icon catalog. Additional artwork can come from [Sarvam AI](https://www.sarvam.ai/brand-guidelines) and public site icons. The project does not redistribute the downloaded company images.
 
 - [Inter](https://github.com/rsms/inter) comes from the Latin variable font in `@fontsource-variable/inter` 5.3.2. See the [SIL Open Font License](../assets/Inter-LICENSE.txt).
 - [Vector paths and sources](../assets/marks-sources.json) come from Simple Icons 11.15.0 ([CC0](../assets/Simple-Icons-LICENSE.md)) and Lobe Icons 1.107.0 ([MIT](../assets/Lobe-Icons-LICENSE.txt)). Marks identify the corresponding teams and remain subject to their owners’ trademark rights.

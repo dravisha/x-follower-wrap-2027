@@ -103,7 +103,16 @@
     );
     check(
       Object.keys(extra).every((k) =>
-        ["founders", "investors", "teams", "focus", "milestones", "works", "employer"].includes(k),
+        [
+          "founders",
+          "investors",
+          "teams",
+          "focus",
+          "milestones",
+          "works",
+          "employer",
+          "workplaces",
+        ].includes(k),
       ),
       "Unknown highlights section.",
     );
@@ -123,14 +132,16 @@
           line + "Match to a follower handle that is present and not flagged protected.",
         );
         check(evidence(r.roleSource), line + "Add a real HTTPS source for the role.");
-        const key = r[nameField];
+        const key = section === "teams" && r.label !== undefined ? r.label : r[nameField];
         check(typeof key === "string" && key.trim(), line + "Supply " + nameField + ".");
         const unique = key.trim().normalize("NFKC").toLowerCase().replace(/\s+/g, " ");
         check(!seen.has(unique), line + "Count each organization once.");
         seen.add(unique);
         if (section === "teams") {
           check(
-            brands.some(([k]) => k === key),
+            r.label !== undefined
+              ? r.key === undefined && /^[\p{L}\p{N}][\p{L}\p{N} &-]{1,39}$/u.test(r.label)
+              : brands.some(([k]) => k === key),
             line + "Unknown logo key.",
           );
           continue;
@@ -290,7 +301,7 @@
       aum: total(vcs, "aumUSD"),
       firms: vcs.length,
       logos,
-      reviewed: teams.length > 0,
+      reviewed: teams.length > 0 && logos.length > 0,
       md: vcs.some((v) => v.role === "managing director"),
       partner: vcs.some((v) => v.role === "partner"),
     };
@@ -682,6 +693,14 @@
           break;
       }
       if (!first || lead || m.raised || m.chosenFinding) add(investorLine(m));
+      if (m.logoBasis === "bios" && !m.employer && m.logos.length >= 2) {
+        add(
+          "My followers’ workplaces include " +
+            list(m.logos.slice(0, 3).map((t) => t.label)) +
+            " according to " +
+            (m.hasReviewedRoles ? "public bios and reviewed roles." : "their bios."),
+        );
+      }
       if (m.reviewed) {
         const teams = m.logos.map((l) => l.label);
         add("People working at " + list(teams) + " follow me on X.") ||
@@ -854,9 +873,13 @@
     }
     if (m.logos.length)
       lines.push(
-        (m.reviewed
-          ? "I found public profiles linking followers to roles at "
-          : "Follower bios also mention ") +
+        (m.logoBasis === "bios"
+          ? m.hasReviewedRoles
+            ? "Public bios and reviewed roles link followers to "
+            : "Followers describe working at "
+          : m.reviewed
+            ? "I found public profiles linking followers to roles at "
+            : "Follower bios also mention ") +
           list(m.logos.map((l) => l.label)) +
           ".",
       );
@@ -921,7 +944,11 @@
       if (bottom === "topics")
         check(m.topics?.length >= 2, "At least two distinct recurring topics are needed.");
       if (bottom === "fields") check(m.fields.slices.length > 1, "No field breakdown available.");
-      if (bottom === "teams") check(m.reviewed, "Supply reviewed affiliations first.");
+      if (bottom === "teams")
+        check(
+          m.reviewed || m.logoBasis === "bios",
+          "No workplace logos available. Review the workplace matches and domains first.",
+        );
       if (bottom === "milestones") check(m.milestones.length, "Supply verified milestones first.");
       if (bottom === "words")
         check(
@@ -953,6 +980,7 @@
     num,
     hasTeamMention,
     teamMentions,
+    bundledTeams: brands.map(([key, label, , size]) => ({ key, label, size })),
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.WrapModel = api;

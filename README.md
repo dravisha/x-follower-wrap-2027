@@ -35,7 +35,9 @@ This example uses fictional profiles. The headline follows the strongest support
 
 A funding table, a filmography and a list of cited papers each have their own layout. With [reviewed credits](docs/WORKS.md), the wrap can show a film’s worldwide gross, a track’s peak on a named chart or a paper’s citation count on a specific date. A professional label in a bio cannot establish those facts.
 
-[Verified highlights](docs/RESEARCH.md) depend on the available evidence. [Workplace discovery](docs/RESEARCH.md#workplace-discovery) can surface employers beyond the built-in logos. A company mention alone cannot establish employment.
+**Where my followers work** shows up to ten [company logos](docs/RESEARCH.md#automatic-company-logos), ranked by how many distinct public profiles describe a current role there. The lineup changes with your audience. The agent checks ambiguous names, and the draft distinguishes self-reports from reviewed affiliations. A company mention alone cannot establish employment.
+
+The CLI uses a local icon catalog and can look up additional marks from a public company domain. A logo provider can see the requested brand or domain. Bios and handles stay out of those requests. Use `--logos offline` to restrict artwork to local sources, or `--logos off` to skip it.
 
 ## Want a stronger draft?
 
@@ -59,7 +61,7 @@ To skip Apify, say so in the prompt. The agent can use the [official X API](docs
 2. Enter up to three comma-separated groups or load a [highlights file](docs/RESEARCH.md). Choose **Review my audience**.
 3. Compare the suggested groups when prompted. Review the full infographic text and adjust the options before approving the image. Save the PNG and drafts. For the PDF, select **Print report / Save as PDF** and use Letter paper with browser headers and footers turned off.
 
-The browser works offline without installation. Codex and Claude Code provide the conversation and can check outside sources. The browser uses only the files you supply.
+The browser works offline by default without installation. To expand the built-in artwork, open **Include custom research and team logos** and select **Look up additional company logos online**. The coding agents also support finding the official domains of companies missing from the catalog.
 
 ### On the command line
 

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; font-src 'self'; style-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'; connect-src 'none'"
+      content="default-src 'none'; script-src 'self'; font-src 'self'; style-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'; connect-src https://cdn.jsdelivr.net/npm/simple-icons@16.41.0/ https://assets.sarvam.ai/assets/brand/logos/sarvam-logo-black.svg"
     />
     <title>X Follower Wrap 2027</title>
     <link rel="stylesheet" href="style.css" />
@@ -26,6 +26,8 @@
     <script defer src="render.js"></script>
     <link rel="stylesheet" href="report.css" />
     <script defer src="report.js"></script>
+    <script defer src="workplaces.js"></script>
+    <script defer src="browser-logos.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body>
@@ -76,6 +78,19 @@
             <input type="file" id="research" accept=".json" />
             <small
               >Use the research guide in the repo to check companies, films, songs and papers.</small
+            >
+            <label for="fetch-logos">
+              <input
+                type="checkbox"
+                id="fetch-logos"
+                autocomplete="off"
+                aria-describedby="logo-notice"
+              />
+              Look up additional company logos online
+            </label>
+            <small id="logo-notice"
+              >Leave this off to stay offline. jsDelivr supplies the catalog and sees which icons you
+              request. Sarvam serves its own logo. Your files, bios and X handle stay here.</small
             >
           </details>
           <button type="submit">Review my audience <span aria-hidden="true">→</span></button>

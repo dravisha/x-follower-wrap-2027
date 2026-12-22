@@ -126,12 +126,12 @@ const records = profiles.filter((p) => p.bio && eligible.has(p.handle?.toLowerCa
 const signals = new Map(records.map((p) => [p, assess(p)]));
 const candidates = Object.create(null);
 if (values.focus && values.highlights) throw Error("Use --focus or --highlights.");
-let employer;
+let employer, workplaces;
 let focus =
   values.focus && !delegatedFocus(values.focus) ? require("../focus").simple(values.focus) : null;
 if (values.highlights) {
   try {
-    ({ focus, employer } = JSON.parse(
+    ({ focus, employer, workplaces } = JSON.parse(
       fs.readFileSync(values.highlights, "utf8").replace(/^\uFEFF/, ""),
     ));
   } catch {
@@ -180,6 +180,17 @@ candidates.workplaceResearchCandidates = discover(profiles, employer ? [employer
   ...counts,
   matches: indices.map((i) => entry(profiles[i])),
 }));
+// Include singletons and unresolved names so an agent can verify the real
+// top ten before excluding a false match or supplying a missing brand domain.
+candidates.workplaceLogoCandidates = require("../workplaces")
+  .rank(profiles, { employer, workplaces }, require("simple-icons/icons.json"))
+  .slice(0, 10)
+  .map(({ label, count, indices, unresolved }) => ({
+    label,
+    count,
+    needsBrandCheck: unresolved,
+    matches: indices.map((i) => entry(profiles[i])),
+  }));
 fs.mkdirSync(require("node:path").dirname(values.out), { recursive: true, mode: 0o700 });
 fs.writeFileSync(values.out, JSON.stringify(candidates, null, 2) + "\n", {
   mode: 0o600,

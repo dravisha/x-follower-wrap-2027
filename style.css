@@ -251,7 +251,8 @@ button:disabled {
 #decisions .copy section div + div {
   margin-top: 4px;
 }
-#decisions label:has(input) {
+#decisions label:has(input),
+label[for="fetch-logos"] {
   align-items: center;
   justify-content: flex-start;
   gap: 8px;
@@ -259,7 +260,9 @@ button:disabled {
   font-weight: 460;
   margin: 10px 0;
 }
-#decisions input {
+#decisions input,
+#fetch-logos {
+  flex-shrink: 0;
   width: 17px;
   height: 17px;
   accent-color: #111;

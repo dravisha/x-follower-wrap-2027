@@ -1,3 +1,36 @@
+// Both the image and the report consume only bundled vectors or the local
+// loader's rasterized PNGs. Never give an image decoder a URL or a file path.
+function logoArtwork(item) {
+  if (item.png != null) {
+    if (
+      typeof item.png !== "string" ||
+      !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+={0,2}$/.test(item.png)
+    )
+      throw Error("Expected an embedded PNG for a workplace logo.");
+    return { png: item.png };
+  }
+  const mark = globalThis.WrapMarks?.[item.key];
+  if (!mark?.commands) throw Error("Missing artwork for a workplace logo.");
+  return { mark };
+}
+
+function bioLogoCaption(m) {
+  if (m.logoBasis !== "bios" || !m.logos.length) return "";
+  return m.hasReviewedRoles ? "Public bios and reviewed roles" : "Self-reported in public bios";
+}
+
+async function decodeLogo(item) {
+  const { png } = logoArtwork(item);
+  if (typeof module !== "undefined") {
+    const bytes = Buffer.from(png.split(",")[1], "base64");
+    return require("@napi-rs/canvas").loadImage(bytes);
+  }
+  const image = new Image();
+  image.src = png;
+  await image.decode();
+  return image;
+}
+
 // One 4:5 artboard shared by the offline preview and the command line.
 async function paintWrap(canvas, m) {
   if (typeof document !== "undefined") {
@@ -8,7 +41,17 @@ async function paintWrap(canvas, m) {
   canvas.height = 2560;
   const c = canvas.getContext("2d");
   c.scale(1.6, 1.6);
-  compose(m, c);
+  // Keep decoded images private to this render, even when concurrent wraps
+  // contain the same brand key with different artwork.
+  const images = new Map();
+  await Promise.all(
+    m.logos
+      .filter((item) => item.png != null)
+      .map(async (item) => {
+        images.set(item, await decodeLogo(item));
+      }),
+  );
+  compose(m, c, images);
 }
 
 // Visit exactly the same sections and labels as the final image. The transcript
@@ -17,7 +60,8 @@ function infographicDraft(m) {
   return compose(m, null);
 }
 
-function compose(m, c) {
+function compose(m, c, images) {
+  const bioCaption = bioLogoCaption(m);
   const { num, percent } =
     typeof module !== "undefined" ? require("./model.js") : globalThis.WrapModel;
   const sections = [];
@@ -99,13 +143,21 @@ function compose(m, c) {
       c.stroke();
     }
   }
-  function mark(key, x, y, size) {
+  function mark(item, x, y, size) {
     if (!c) return;
+    const image = images.get(item);
+    if (image) {
+      const scale = size / Math.max(image.width, image.height);
+      const w = image.width * scale,
+        h = image.height * scale;
+      c.drawImage(image, x - w / 2, y - h / 2, w, h);
+      return;
+    }
     const {
       bounds: [a, b, d, e],
       commands,
       fillMode,
-    } = WrapMarks[key];
+    } = logoArtwork(item).mark;
     const scale = size / Math.max(d - a, e - b);
     c.save();
     c.translate(x, y);
@@ -133,8 +185,17 @@ function compose(m, c) {
   const Story = typeof module !== "undefined" ? require("./story") : globalThis.WrapStory;
   const Poster = typeof module !== "undefined" ? require("./poster") : globalThis.WrapPoster;
   const plan = Story.plan(m);
+  // Keep the workplace grid on small accounts without padding an empty
+  // keyword chart. Use a neutral header unless a story was reviewed.
+  if (
+    bioCaption &&
+    !plan.headline &&
+    (!m.bottom || m.bottom === "teams") &&
+    (m.withBio < 20 || !m.words.length)
+  )
+    plan.headline = "Who follows me on X?";
   if (plan.headline && m.bottom !== "comparisons" && !m.chosenFinding) {
-    Poster.paint(m, plan, { c, section, row, text, rect, mark, num, percent });
+    Poster.paint(m, plan, { c, section, row, text, rect, mark, num, percent, bioCaption });
     return c ? undefined : capture();
   }
   section("Header");
@@ -264,7 +325,13 @@ function compose(m, c) {
   const feature = m.insights[0];
   const bottom =
     m.bottom ||
-    (m.reviewed ? "teams" : m.fields.diverse ? "fields" : m.topics?.length >= 2 ? "topics" : null);
+    (m.reviewed || bioCaption
+      ? "teams"
+      : m.fields.diverse
+        ? "fields"
+        : m.topics?.length >= 2
+          ? "topics"
+          : null);
   {
     section("Left column · keyword chart");
     title(60, 595, "Most common keywords", 532);
@@ -521,28 +588,40 @@ function compose(m, c) {
     title(
       60,
       1206,
-      m.reviewed
-        ? m.logos.length === 10
-          ? "Ten tech teams in my audience"
-          : "Teams in my audience"
-        : "Tech names in follower bios",
+      bioCaption
+        ? "Where my followers work"
+        : m.reviewed
+          ? m.logos.length === 10
+            ? "Ten tech teams in my audience"
+            : "Teams in my audience"
+          : "Tech names in follower bios",
     );
     note(
       60,
       1252,
-      m.reviewed
-        ? "People who work on these teams follow me."
-        : "Mentions in bios across a list of ten companies. A mention alone doesn’t establish employment.",
+      bioCaption ||
+        (m.reviewed
+          ? "People who work on these teams follow me."
+          : "Mentions in bios across a list of ten companies. A mention alone doesn’t establish employment."),
       1160,
     );
     const cols = Math.ceil(m.logos.length / (m.logos.length > 5 ? 2 : 1));
-    m.logos.forEach(({ key, label, size, count }, i) => {
+    m.logos.forEach((item, i) => {
+      const { label, size, count } = item;
       row();
       const ncol = Math.min(cols, m.logos.length - Math.floor(i / cols) * cols);
       const x = 640 + ((i % cols) - (ncol - 1) / 2) * 239.5;
       const y = m.logos.length <= 5 ? 1382 : 1323 + Math.floor(i / cols) * 123;
-      mark(key, x, y, size);
-      text(x, y + 63, label + (m.reviewed ? "" : " · " + num(count)), 22.6, 540, "center", 228);
+      mark(item, x, y, size);
+      text(
+        x,
+        y + 63,
+        label + (m.reviewed || bioCaption ? "" : " · " + num(count)),
+        22.6,
+        540,
+        "center",
+        228,
+      );
     });
   } else if (more.length && m.bottom !== "words") {
     section("Other findings");
@@ -610,15 +689,18 @@ function compose(m, c) {
     const footer = m.demo
       ? "Fictional data for illustration. No real follower relationships or financial claims."
       : m.capitalNote ||
-        (m.milestones.length || m.insights.some((d) => d.checked)
-          ? "Based on follower bios and reviewed public sources. A follow does not imply endorsement."
-          : n || m.aum
-            ? "X bios and user-supplied public sources. Figures are rounded and may reflect different reporting dates."
-            : "Based on nonempty bios. A match can describe a current role, a past role or an interest.");
+        (bioCaption && (!m.bottom || m.bottom === "teams")
+          ? "Workplaces reflect public profiles. A follow implies no endorsement."
+          : m.milestones.length || m.insights.some((d) => d.checked)
+            ? "Based on follower bios and reviewed public sources. A follow does not imply endorsement."
+            : n || m.aum
+              ? "X bios and user-supplied public sources. Figures are rounded and may reflect different reporting dates."
+              : "Based on nonempty bios. A match can describe a current role, a past role or an interest.");
     text(60, 1575, footer, 20, 410, "left", 1160, muted, -0.01);
     if (!c) return capture();
   }
 }
 
-if (typeof module !== "undefined") module.exports = { paintWrap, infographicDraft };
-else Object.assign(globalThis, { paintWrap, infographicDraft });
+if (typeof module !== "undefined")
+  module.exports = { paintWrap, infographicDraft, logoArtwork, bioLogoCaption };
+else Object.assign(globalThis, { paintWrap, infographicDraft, logoArtwork, bioLogoCaption });

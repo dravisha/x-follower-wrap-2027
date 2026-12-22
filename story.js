@@ -165,13 +165,19 @@
     const affiliations = m.reviewed
       ? "People from " +
         count(m.logos.length) +
-        (m.logos.length === 1 ? " tech team" : " tech teams") +
+        (m.logoBasis === "reviewed"
+          ? m.logos.length === 1
+            ? " team"
+            : " teams"
+          : m.logos.length === 1
+            ? " tech team"
+            : " tech teams") +
         " follow me"
       : "";
     // Funding and team panels leave the headline as the only place for
     // a group that has no representation in either panel.
     const uncovered =
-      m.reviewed && (!m.bottom || m.bottom === "teams")
+      (m.reviewed || m.logoBasis === "bios") && (!m.bottom || m.bottom === "teams")
         ? ordered.find(
             (r) => r.group && !m.organizationGroups?.includes(r.group) && strength(r) >= 0,
           )

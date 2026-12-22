@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// No network connections or X credentials needed. The browser gets only a summary.
+// No X credentials needed. Optional logo requests use public company domains only.
 const path = require("node:path");
 const fs = require("node:fs");
 const { parseArgs } = require("node:util");
@@ -79,6 +79,7 @@ async function run() {
       fictional: { type: "boolean" },
       "review-file": { type: "string" },
       renderer: { type: "string" },
+      logos: { type: "string" },
       help: { type: "boolean" },
     },
   });
@@ -92,7 +93,7 @@ async function run() {
   if (values.help) {
     console.log("Run npm start for the guided conversation in AGENTS.md.");
     console.log(
-      "node scripts/generate.cjs --input FILE [--input FILE] [--handle USER] [--focus GROUPS | --highlights FILE] [--preview | --editorial | --draft | --final] [--groups selected|top] [--delegate] [--lead GROUP] [--spotlight N] [--omit N,N] [--chart themes|pairs] [--bottom words|comparisons|milestones|teams|fields|topics] [--word-shares] [--review-file FILE.txt] [--renderer auto|browser|local] [--fictional] [--out NEW_FOLDER]\nUse --demo alone for fictional data.",
+      "node scripts/generate.cjs --input FILE [--input FILE] [--handle USER] [--focus GROUPS | --highlights FILE] [--preview | --editorial | --draft | --final] [--groups selected|top] [--delegate] [--lead GROUP] [--spotlight N] [--omit N,N] [--chart themes|pairs] [--bottom words|comparisons|milestones|teams|fields|topics] [--word-shares] [--review-file FILE.txt] [--logos auto|offline|reviewed|off] [--renderer auto|browser|local] [--fictional] [--out NEW_FOLDER]\nUse --demo alone for fictional data.",
     );
     return;
   }
@@ -102,6 +103,8 @@ async function run() {
     throw Error("Choose --renderer auto, browser or local.");
   if (values["review-file"] !== undefined && !values["review-file"].endsWith(".txt"))
     throw Error("Use a .txt path for --review-file.");
+  if (values.logos !== undefined && !["auto", "offline", "reviewed", "off"].includes(values.logos))
+    throw Error("Choose --logos auto, offline, reviewed or off.");
   if (values.focus !== undefined && values.highlights)
     throw Error("Use --focus or --highlights, not both.");
   if (values.groups !== undefined && !["selected", "top"].includes(values.groups))
@@ -166,7 +169,8 @@ async function run() {
         console.warn(
           "Switched groups. Separate achievement, financial and team research is omitted. Review it against the new lineup before adding it back.",
         );
-      m = build(data, { ...options, highlights: { focus: choice.topFocus } });
+      highlights = { focus: choice.topFocus, workplaces: highlights?.workplaces };
+      m = build(data, { ...options, highlights });
       choice = inspect(data, choice.topFocus, m);
     }
     const pending = choice.required && !values.groups;
@@ -274,6 +278,14 @@ async function run() {
       return;
     }
   }
+  // Discovery and the built-in demo never access the network. Resolve
+  // before laying out the draft so approval covers the final company names.
+  if (!values.demo) {
+    await require("./workplace-logos.cjs").resolveLogos(m, data.profiles, highlights || {}, {
+      mode: values.logos || "auto",
+      offline: !!(values.fictional || values.logos === "offline"),
+    });
+  }
   customize(m, {
     spotlight: values.spotlight,
     lead: values.lead,
@@ -321,7 +333,7 @@ async function run() {
           " at least $1B.",
       );
     if (
-      m.reviewed &&
+      (m.reviewed || m.logoBasis === "bios") &&
       m.logos.length > 2 &&
       !sections.some((section) => section.label === "Team logos") &&
       !onImage("Teams in my audience") &&
@@ -335,7 +347,7 @@ async function run() {
             .join(" · ") +
           " among " +
           m.logos.length +
-          " reviewed teams.",
+          (m.reviewed ? " reviewed teams." : " workplaces."),
       );
     if (m.aum && m.firms > 1 && !onImage(m.aum)) {
       const { partners, directors } = m.investmentRoles;
@@ -433,7 +445,7 @@ async function run() {
   write("report.pdf", pdf);
   write("post.txt", caption(m) + "\n");
   write("post-long.txt", fullPost(m) + "\n");
-  write("summary.json", JSON.stringify(m, null, 2) + "\n");
+  write("summary.json", JSON.stringify(m, (k, v) => (k === "png" ? undefined : v), 2) + "\n");
   console.log(
     "Wrote report.pdf, wrap.png, post.txt, post-long.txt and summary.json to",
     values.out,

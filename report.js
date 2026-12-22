@@ -3,6 +3,8 @@
   const { num, percent } = typeof module !== "undefined" ? require("./model") : WrapModel;
 
   if (typeof module !== "undefined") require("./assets/marks");
+  const { logoArtwork, bioLogoCaption } =
+    typeof module !== "undefined" ? require("./render") : globalThis;
   const Story = typeof module !== "undefined" ? require("./story") : globalThis.WrapStory;
 
   function add(parent, tag, text, className = "") {
@@ -212,16 +214,15 @@
       );
       if (m.capitalNote) note(p, m.capitalNote);
     }
-    if (m.reviewed && m.logos.length) {
-      const team = section(p, "Where my followers work", "Reviewed affiliations");
-      // Keep the same vector artwork for one-page and extended reports.
+    const caption = bioLogoCaption(m);
+    if ((m.reviewed || caption) && m.logos.length) {
+      const team = section(p, "Where my followers work", caption || "Reviewed affiliations");
       const grid = box(team, "marks");
       const rows = m.logos.length > 5 ? 2 : 1;
       grid.columns = Math.max(3, Math.ceil(m.logos.length / rows));
       for (const item of m.logos) {
         const cell = box(grid, "brand");
-        cell.mark = globalThis.WrapMarks?.[item.key];
-        if (!cell.mark) throw Error("Missing artwork for a reviewed team. Check assets/marks.js.");
+        Object.assign(cell, logoArtwork(item));
         add(cell, "span", item.label);
       }
     }
@@ -254,7 +255,8 @@
     const milestones = Story.stories(m).filter((r) => !r.standalone);
     const works = m.works || [];
     const reviewed = !!(milestones.length || works.length);
-    const teams = m.reviewed ? m.logos.length : 0;
+    const bioLogos = !!bioLogoCaption(m);
+    const teams = m.reviewed || bioLogos ? m.logos.length : 0;
     const vc = m.capital || m.aum;
     const sections = Number(!!m.raised) + Number(!!vc) + Number(!!teams);
     const substantial =
@@ -264,7 +266,7 @@
         (m.founders.length + teams >= 4 || sections === 3 || milestones.length >= 2));
     const hasMatches = m.themes.some((item) => item.count > 0);
     const shortWorkplaceStory =
-      plan.lead?.employer && milestones.length === 1 && !works.length && !vc && teams <= 5;
+      plan.lead?.employer && milestones.length === 1 && !works.length && !vc;
     const separate =
       substantial && !shortWorkplaceStory && !!(hasMatches || m.words.length || milestones.length);
     const compact = !separate && (m.raised || vc);
@@ -334,19 +336,25 @@
       if (separate) details.className += " research";
       research(details, m);
     }
+    const workplaceNote =
+      bioLogos && m.hasReviewedRoles
+        ? "Workplaces come from public bios and reviewed roles. A follow implies no endorsement."
+        : "Workplaces are self-reported in public bios. A follow implies no endorsement.";
     pages.forEach((sheet, i) => {
       const f = add(sheet, "footer");
       const caveat = m.demo
         ? "Fictional example. All profiles and research figures are invented."
         : i === 0
-          ? reviewed
-            ? m.employer
-              ? "Workplaces are self-reported in public bios. A follow implies no endorsement."
-              : "Roles in bios can change. The achievements above were checked against public sources."
-            : "Bio matches can reflect interests or past roles. Each word counts once per bio."
+          ? m.employer || (bioLogos && !separate)
+            ? workplaceNote
+            : reviewed
+              ? "Roles in bios can change. The achievements above were checked against public sources."
+              : "Bio matches can reflect interests or past roles. Each word counts once per bio."
           : m.raised && vc
             ? "Company funding and VC capital are separate totals. Each organization counts once per total."
-            : "The figures cover only organizations with reviewed sources.";
+            : bioLogos
+              ? workplaceNote
+              : "The figures cover only organizations with reviewed sources.";
       add(f, "span", caveat);
       add(
         f,
@@ -364,6 +372,12 @@
       if (node.text != null) el.textContent = node.text;
       if (node.columns) el.style.setProperty("--columns", node.columns);
       if (node.mark) teamMark(el, node.mark);
+      if (node.png) {
+        const img = document.createElement("img");
+        img.alt = "";
+        img.src = node.png;
+        el.append(img);
+      }
       if (node.tag === "progress") {
         el.max = node.max;
         el.value = node.value;

@@ -68,7 +68,7 @@
     el("question").focus();
   }
   // Keep this step text-only. Render the chart and report only on approval.
-  function review(model, profiles = [], employer) {
+  function review(model, profiles = [], employer, missing = []) {
     hideChoices();
     el("poster").hidden = true;
     el("choose").hidden = false;
@@ -103,6 +103,15 @@
       profiles,
       model.employer && employer ? [employer] : [],
     );
+    if (missing.length) {
+      elText(
+        "small",
+        missing.length +
+          " workplace logo" +
+          (missing.length === 1 ? " was" : "s were") +
+          " unavailable. Check company aliases and domains in the research file or use the online logo option.",
+      );
+    }
     if (workplaces.length) {
       const notes = elText("details", "");
       elText("summary", "Workplace leads from public bios · private", notes);
@@ -177,7 +186,8 @@
           ])
         : null;
     const formats = [];
-    if (model.reviewed) formats.push(["teams", "Reviewed teams · " + model.logos.length]);
+    if (model.reviewed || model.logoBasis === "bios")
+      formats.push(["teams", "Workplace logos · " + model.logos.length]);
     if (model.milestones.length && (model.raised || model.aum || model.reviewed))
       formats.push(["milestones", model.milestones.map((x) => x.field).join(" · ")]);
     if (model.topics.length >= 2) formats.push(["topics", "Other topics in follower bios"]);
@@ -360,19 +370,41 @@
               highlights: { ...props.highlights, focus: topFocus },
             });
         }
+        async function prepare(selected, highlights) {
+          try {
+            hideChoices();
+            el("notice").textContent = "Matching workplace logos…";
+            const provider = await WrapBrowserLogos.load();
+            if (ticket !== version) return;
+            const missing = await WrapWorkplaces.apply(
+              selected,
+              data.profiles,
+              highlights || {},
+              provider,
+            );
+            if (ticket === version) review(selected, data.profiles, highlights?.employer, missing);
+          } catch (error) {
+            if (ticket !== version) return;
+            el("notice").classList.add("error");
+            el("notice").textContent = error.message;
+          }
+        }
         if (!example && props.highlights?.focus && !delegate) {
           const choice = WrapChoice.inspect(data, props.highlights.focus, model);
           if (choice.required)
             return ask(choice, model, (id) => {
               if (ticket !== version) return;
-              const chosenModel =
-                id === "top" && choice.different
-                  ? WrapModel.build(data, { ...props, highlights: { focus: choice.topFocus } })
-                  : model;
-              review(chosenModel, data.profiles, props.highlights?.employer);
+              if (id === "top" && choice.different) {
+                const highlights = {
+                  focus: choice.topFocus,
+                  workplaces: props.highlights?.workplaces,
+                };
+                return prepare(WrapModel.build(data, { ...props, highlights }), highlights);
+              }
+              return prepare(model, props.highlights);
             });
         }
-        if (!example) return review(model, data.profiles, props.highlights?.employer);
+        if (!example) return prepare(model, props.highlights);
       }
       const draft = WrapModel.caption(model);
       const art = document.createElement("canvas");
@@ -400,6 +432,10 @@
           " skipped. Review before sharing.";
       ready = model;
       WrapReport.render(model);
+      await Promise.all(
+        [...document.querySelectorAll("#wrap-report img")].map((img) => img.decode()),
+      );
+      if (ticket !== version) return;
       el("report").disabled = false;
       el("long").disabled = el("post").disabled = el("image").disabled = false;
     } catch (e) {

@@ -27,7 +27,12 @@
   // A job title must describe the speaker. In particular, exclude "my friend
   // works at", "formerly an engineer at", "I'd love to work at" and job ads.
   const role =
-    /^(?:(?:i|i am|i['’]m) )?(?:(?:now|currently) )?(?:an? )?(?:(?:senior|sr|junior|jr|staff|principal|lead|founding|chief|head of|vp of|product|engineering|design|research|ml|ai|applied|machine learning|deep learning|data|software|hardware|platform|cloud|full[ -]stack|front[ -]?end|back[ -]?end|systems?|infra|security|mobile|devops|co[- ]?founder (?:&|and)) ){0,5}(?:work|working|employed|engineer|engineering|swe\d?|sde\d?|sre|developer|dev|programmer|scientist|researcher|research|designer|design|manager|director|executive|pm|product|marketing|growth|sales|operations|recruiter|analyst|intern|editor|reporter|writer|journalist|partner|lead|co[- ]?founder|founder|ceo|cto|coo|cfo|vp)$/i;
+    /^(?:(?:i|i am|i['’]m) )?(?:(?:now|currently) )?(?:an? )?(?:(?:senior|sr|junior|jr|staff|principal|lead|founding|chief|head of|vp of|product|engineering|design|research|ml|ai|applied|machine learning|deep learning|data|software|hardware|platform|cloud|full[ -]stack|front[ -]?end|back[ -]?end|systems?|infra|security|mobile|devops|co[- ]?founder (?:&|and)) ){0,5}(?:work|working|employed|engineer|engineering|(?:swe|sde)(?:\d|[ -](?:\d|i{1,3}|iv))?|sre|developer|dev|programmer|scientist|researcher|research|designer|design|manager|director|executive|pm|product|marketing|growth|sales|operations|recruiter|analyst|intern|editor|reporter|writer|journalist|partner|lead|co[- ]?founder|founder|ceo|cto|coo|cfo|vp)$/i;
+
+  // Generic job descriptions and fields are especially misleading when
+  // considering a single profile as an organization candidate.
+  const genericWorkplace =
+    /^(?:self(?:[ -]?employed)?|freelanc(?:e|er|ing)|independent|consulting|stealth(?: mode)?|personal projects?|web3?|coding|tech industry|(?:software|web|app|mobile|game|product|business) development|(?:product|graphic|ux|ui|web) design|data science|deep learning|(?:applied|generative|agentic|building|learning|using|exploring|studying|future|artificial|gen) (?:ai|ml)|(?:computer|social) science|(?:ai|ml|user|market) research)$/i;
 
   function companyIn(line) {
     const part = line
@@ -42,7 +47,7 @@
       link = title.slice(title.lastIndexOf(" ") + 1) + " ";
       title = title.slice(0, title.lastIndexOf(" "));
     }
-    if (!role.test(title)) return;
+    if (!role.test(title) || role.test(label) || genericWorkplace.test(label)) return;
     if (/^of /i.test(link) && !/(?:founder|ceo|cto|coo|cfo)$/i.test(title)) return;
     if (/^for /i.test(link) && !/(?:work|working)$/i.test(title)) return;
     if (handle.test(label)) return label;
@@ -107,6 +112,34 @@
     return result;
   }
 
+  // Alternate spellings must refer to the same organization. Never infer a
+  // domain from the words in a bio, or merge a parent company and its lab.
+  const knownNames = [
+    ["Sarvam AI", "Sarvam", "SarvamAI", "@SarvamAI"],
+    ["OpenAI", "@OpenAI"],
+    ["Anthropic", "@AnthropicAI"],
+    ["Google DeepMind", "DeepMind", "@GoogleDeepMind", "@DeepMind"],
+    ["Microsoft Research", "@MSFTResearch"],
+    ["Microsoft", "@Microsoft"],
+    ["NVIDIA", "@nvidia"],
+    ["Amazon", "@amazon"],
+    ["Mistral AI", "MistralAI", "@MistralAI"],
+    ["IBM", "@IBM"],
+    ["Oracle", "@Oracle"],
+    ["Netflix", "@netflix"],
+    ["Google", "@Google"],
+    ["Stripe", "@stripe"],
+    ["GitHub", "@github"],
+    ["Figma", "@figma"],
+    ["Shopify", "@shopify"],
+    ["Adobe", "@adobe"],
+    ["Spotify", "@spotify"],
+    ["Meta", "@meta"],
+    ["Airbnb", "@airbnb"],
+    ["Uber", "@uber"],
+    ["Apple", "@apple"],
+  ];
+
   // Explicit mappings alone may combine differently spelled names or handles.
   // Keep review labels separate from spellings extracted from untrusted bios.
   function scan(profiles, selections, includeIndices) {
@@ -136,6 +169,19 @@
           "Supply a short public company name and up to eight exact names or X handles as aliases.",
         );
       register(s.label, aliases);
+    }
+    // Apply identical name mappings in discovery, headlines and logo ranks.
+    // Explicit review controls the displayed spelling and cannot split one
+    // known organization into two competing entries.
+    for (const names of knownNames) {
+      const keys = names.map(key);
+      const configured = new Set(keys.map((k) => terms.get(k)).filter(Boolean));
+      if (configured.size > 1) throw Error("Company aliases must be unambiguous.");
+      if (!configured.size) register(names[0], names.slice(1));
+      else {
+        const [row] = configured;
+        for (const k of keys) terms.set(k, row);
+      }
     }
     const bios = entries(profiles);
     for (const { current, text } of bios) {
@@ -189,6 +235,14 @@
       .filter((r, i) => i < 10 || selected.has(r.label));
   }
 
+  // Private research only. Keep the complete ranking, including singletons,
+  // separate from the threshold for a publishable workplace headline.
+  function ranked(profiles, selections = [], { indices = false } = {}) {
+    return scan(profiles, selections, indices)
+      .filter((r) => r.current > 0)
+      .sort((a, b) => b.current - a.current || key(a.label).localeCompare(key(b.label), "en"));
+  }
+
   function reviewed(profiles, selection) {
     const [{ label, current }] = scan(profiles, [selection], false);
     if (current < 3)
@@ -202,7 +256,7 @@
     };
   }
 
-  const api = { discover, reviewed };
+  const api = { discover, reviewed, ranked };
   if (typeof module !== "undefined") module.exports = api;
   else globalThis.WrapEmployers = api;
 })();

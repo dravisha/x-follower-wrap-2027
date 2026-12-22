@@ -9,7 +9,16 @@ const ink = "#111",
 const left = 40,
   width = 532;
 
-function drawMark(doc, mark, center, y, height) {
+function drawMark(doc, { mark, png }, center, y, height) {
+  if (png) {
+    const width = 1.45 * height;
+    doc.image(Buffer.from(png.split(",")[1], "base64"), center - width / 2, y, {
+      fit: [width, height],
+      align: "center",
+      valign: "center",
+    });
+    return;
+  }
   const [x0, y0, x1, y1] = mark.bounds;
   const scale = Math.min(height / (y1 - y0), (1.45 * height) / (x1 - x0));
   doc
@@ -144,7 +153,7 @@ function layout(doc, font, sheet, room) {
       const start = left + (width - cellsInRow.length * col) / 2;
       const labels = cellsInRow.map((cell, j) => {
         const at = start + j * col;
-        draw.push(() => drawMark(doc, cell.mark, at + col / 2, top, h));
+        draw.push(() => drawMark(doc, cell, at + col / 2, top, h));
         return text(cell.children[0], at + 2, top + h + 5, col - 4, small, 530, ink, "center");
       });
       y += h + 5 + Math.max(...labels) + (i + columns < cells.length ? pad : 0);

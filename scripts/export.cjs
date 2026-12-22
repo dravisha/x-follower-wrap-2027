@@ -35,6 +35,9 @@ async function render(m, renderer) {
     await page.evaluate(async (model) => {
       document.title = model.demo ? "X Follower Wrap | Fictional demo" : "X Follower Wrap";
       WrapReport.render(model);
+      await Promise.all(
+        [...document.querySelectorAll("#wrap-report img")].map((img) => img.decode()),
+      );
       await document.fonts.ready;
       WrapReport.checkLayout();
     }, m);
