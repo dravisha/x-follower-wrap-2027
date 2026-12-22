@@ -2,7 +2,6 @@
 const path = require("node:path");
 const { buffer } = require("node:stream/consumers");
 const { sheets } = require("../report");
-require("../assets/marks");
 
 const ink = "#111",
   muted = "#555",
@@ -11,7 +10,6 @@ const left = 40,
   width = 532;
 
 function drawMark(doc, mark, center, y, height) {
-  if (!mark) return;
   const [x0, y0, x1, y1] = mark.bounds;
   const scale = Math.min(height / (y1 - y0), (1.45 * height) / (x1 - x0));
   doc
@@ -137,17 +135,19 @@ function layout(doc, font, sheet, room) {
     return y + (key ? h + 5 : Math.max(row, h + 2 * space));
   }
 
-  function marks(cells, y) {
-    const col = width / 5,
+  function marks({ children: cells, columns }, y) {
+    const col = width / columns,
       h = 16 + 10 * room;
-    for (let i = 0; i < cells.length; i += 5) {
+    for (let i = 0; i < cells.length; i += columns) {
       const top = y;
-      const labels = cells.slice(i, i + 5).map((cell, j) => {
-        const at = left + j * col;
+      const cellsInRow = cells.slice(i, i + columns);
+      const start = left + (width - cellsInRow.length * col) / 2;
+      const labels = cellsInRow.map((cell, j) => {
+        const at = start + j * col;
         draw.push(() => drawMark(doc, cell.mark, at + col / 2, top, h));
         return text(cell.children[0], at + 2, top + h + 5, col - 4, small, 530, ink, "center");
       });
-      y += h + 5 + Math.max(...labels) + (i + 5 < cells.length ? pad : 0);
+      y += h + 5 + Math.max(...labels) + (i + columns < cells.length ? pad : 0);
     }
     return y;
   }
@@ -212,7 +212,7 @@ function layout(doc, font, sheet, room) {
               text(note, left + width - right, y + size * 0.5, right, small, 400, muted, "right");
             y += h + pad * 0.55;
           } else if (child.className === "groups") y = metrics(child.children, y, false);
-          else if (child.className === "marks") y = marks(child.children, y);
+          else if (child.className === "marks") y = marks(child, y);
           else if (child.tag === "p") y += text(child, left, y, width, size * 1.1);
           else y = tableLine(child, y, dark);
         }

@@ -426,3 +426,43 @@ test("CLI draft includes every canvas label and logo and no private review text"
     sameCopy(rows, drawn);
   }
 });
+
+test("print keeps reviewed logos visible and centers partial rows", async (t) => {
+  const { launch } = require("../scripts/browser.cjs");
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.route(/^https?:/, (route) => route.abort());
+  await page.emulateMedia({ media: "print" });
+  await page.goto(require("node:url").pathToFileURL(path.join(root, "index.html")).href);
+  for (const n of [1, 3, 5, 6, 7, 9, 10]) {
+    const result = await page.evaluate(async (n) => {
+      const model = WrapModel.build(WrapData.analyze([WrapExample.data]), {
+        demo: true,
+        highlights: { teams: WrapExample.highlights.teams.slice(0, n) },
+      });
+      WrapReport.render(model);
+      await document.fonts.ready;
+      WrapReport.checkLayout();
+      const logos = document.querySelectorAll("#wrap-report .marks .brand svg path");
+      const rows = new Map();
+      for (const logo of logos) {
+        const { x, y, width, height } = logo.ownerSVGElement.getBoundingClientRect();
+        if (!width || !height || !logo.getBBox().width) throw Error("Empty logo");
+        const at = Math.round(y);
+        if (!rows.has(at)) rows.set(at, []);
+        rows.get(at).push(x + width / 2);
+      }
+      const report = document.querySelector("#wrap-report .sheet").getBoundingClientRect();
+      return {
+        count: logos.length,
+        pages: document.querySelectorAll("#wrap-report .sheet").length,
+        offsets: [...rows.values()].map((r) => (r[0] + r.at(-1)) / 2 - (report.x + report.width / 2)),
+      };
+    }, n);
+    assert.equal(result.count, n);
+    assert.equal(result.pages, 1);
+    assert.equal(result.offsets.length, n > 5 ? 2 : 1);
+    assert.ok(result.offsets.every((offset) => Math.abs(offset) < 1));
+  }
+});

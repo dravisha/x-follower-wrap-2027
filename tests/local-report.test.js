@@ -48,3 +48,26 @@ test("unsupported PDF characters trigger a print alternative instead of missing 
   const focus = [{ label: "作家", terms: ["作家"] }];
   await assert.rejects(localReport(build(data, { highlights: { focus } })), /Chrome or Edge/);
 });
+
+test("one-page reports carry the vector logo for every reviewed workplace", async () => {
+  const data = analyze([demo.data]);
+  for (const n of [1, 3, 5, 7, 10]) {
+    const model = build(data, {
+      demo: true,
+      highlights: { teams: demo.highlights.teams.slice(0, n) },
+    });
+    await check(model, 1);
+    const grid = sheets(model)[0].children
+      .flatMap((node) => node.children)
+      .find((node) => node.className === "marks");
+    assert.equal(grid.children.length, n);
+    for (const [i, cell] of grid.children.entries()) {
+      const { label, key } = model.logos[i];
+      assert.equal(cell.children[0].text, label);
+      assert.equal(cell.mark, globalThis.WrapMarks[key]);
+      assert.ok(cell.mark.commands.length);
+    }
+  }
+  const [unreviewed] = await check(build(data), 1);
+  assert.doesNotMatch(unreviewed, /Where my followers work|"className":"marks"/);
+});

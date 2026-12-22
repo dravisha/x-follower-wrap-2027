@@ -2,6 +2,7 @@
 (function () {
   const { num, percent } = typeof module !== "undefined" ? require("./model") : WrapModel;
 
+  if (typeof module !== "undefined") require("./assets/marks");
   const Story = typeof module !== "undefined" ? require("./story") : globalThis.WrapStory;
 
   function add(parent, tag, text, className = "") {
@@ -136,7 +137,7 @@
     }
   }
 
-  function research(p, m, separate) {
+  function research(p, m) {
     const vc = m.capital || m.aum;
     const n = m.founders.length;
     const more = m.companyCount > n && m.raisedAll;
@@ -213,14 +214,16 @@
     }
     if (m.reviewed && m.logos.length) {
       const team = section(p, "Where my followers work", "Reviewed affiliations");
-      if (separate) {
-        const grid = box(team, "marks");
-        for (const item of m.logos) {
-          const label = box(grid, "brand");
-          label.mark = globalThis.WrapMarks?.[item.key];
-          add(label, "span", item.label);
-        }
-      } else add(team, "p", m.logos.map((t) => t.label).join("   ·   "), "names");
+      // Keep the same vector artwork for one-page and extended reports.
+      const grid = box(team, "marks");
+      const rows = m.logos.length > 5 ? 2 : 1;
+      grid.columns = Math.max(3, Math.ceil(m.logos.length / rows));
+      for (const item of m.logos) {
+        const cell = box(grid, "brand");
+        cell.mark = globalThis.WrapMarks?.[item.key];
+        if (!cell.mark) throw Error("Missing artwork for a reviewed team. Check assets/marks.js.");
+        add(cell, "span", item.label);
+      }
     }
     if (m.raised || vc) {
       const dates = m.disclosureDates;
@@ -329,7 +332,7 @@
         ? page(vc ? "Companies and capital" : "Companies in my audience")
         : p;
       if (separate) details.className += " research";
-      research(details, m, separate);
+      research(details, m);
     }
     pages.forEach((sheet, i) => {
       const f = add(sheet, "footer");
@@ -359,6 +362,7 @@
       const el = document.createElement(node.tag);
       if (node.className) el.className = node.className;
       if (node.text != null) el.textContent = node.text;
+      if (node.columns) el.style.setProperty("--columns", node.columns);
       if (node.mark) teamMark(el, node.mark);
       if (node.tag === "progress") {
         el.max = node.max;
